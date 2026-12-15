@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+.wrangler/
+config.json
+wrangler.json
+bare.json
+.env*

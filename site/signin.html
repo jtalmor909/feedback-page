@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Sign in to give feedback</title>
+<style nonce="__NONCE__">
+@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url("fonts/InstrumentSans-latin.woff2") format("woff2");unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url("fonts/InstrumentSans-latinext.woff2") format("woff2");unicode-range:U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--panel:light-dark(#fff,#1c1a1b);--ink:light-dark(#111,#f7f4f5);--mute:light-dark(#696969,#b0a9ac);--line:light-dark(rgba(18,18,18,.15),rgba(255,255,255,.2));--line2:light-dark(rgba(18,18,18,.4),rgba(255,255,255,.45));
+--live:light-dark(#e11344,#ff5473);--pin:#ff5879;--onpin:#111;--blush:light-dark(#f7e3ec,#43242f);--soft:light-dark(#fff5f8,#291d21);--lime:#f2ffc9;--old:light-dark(#696969,#a39ca0);--onold:light-dark(#fff,#111);--ok:light-dark(#1d6b3c,#8fdca8);--bad:light-dark(#c8103b,#ff9aad)}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:calc(var(--top,130px) + 8px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+
+button{font:inherit;font-weight:600;min-height:48px;padding:0 24px;border-radius:12px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;width:100%;margin-top:22px}button:hover:not(:disabled){background:var(--lime);border-color:#111;color:#111}button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+body{min-height:100vh;display:grid;place-items:center;background:linear-gradient(-75deg,var(--blush) -10%,var(--bg) 55%),var(--bg)}
+main{width:min(420px,100%);padding:32px 24px}h1{font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.15;margin:0 0 10px;text-wrap:balance}p{margin:0;color:var(--mute)}
+label{display:block;font-size:14px;font-weight:600;margin-top:18px}input{display:block;width:100%;font:inherit;min-height:48px;margin-top:6px;padding:0 14px;color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:12px}
+#err{color:var(--bad);margin-top:14px;font-weight:500}.small{font-size:13px;margin-top:16px}
+</style></head><body><main><h1 id="h">One moment…</h1><p id="lead"></p>
+<form id="form" hidden><label>Your name<input id="name" name="name" autocomplete="name" maxlength="80" required dir="auto"></label><label>Your email<input id="email" name="email" type="email" autocomplete="email" maxlength="200" required></label><button id="go">Start</button></form>
+<p id="err" role="alert" hidden></p><p class="small" id="small" hidden>Your name and email are shown to the person who sent you this link, so they know who wrote what. Your comments stay private to you until you submit them.</p></main>
+<script nonce="__NONCE__">
+{
+const $=id=>document.getElementById(id),root=location.pathname.split('/').slice(0,3).join('/')+'/',m=location.hash.match(/^#(join|me|own)=([A-Za-z0-9_-]+)$/);
+const say=t=>{$('err').textContent=t;$('err').hidden=!t};
+async function post(what,body){const r=await fetch(root+what,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(await r.text())}
+// The key leaves the address bar once it is used, so it is not copied or shared by accident.
+const enter=()=>{history.replaceState(null,'',location.pathname);location.reload()};
+const stuck=(h,t)=>{$('h').textContent=h;$('lead').textContent=t};
+addEventListener('hashchange',()=>location.reload());
+if(!m)stuck('This page needs your link','Open the full link you were sent. If you have it and still see this, ask the sender for a new one.');
+else if(m[1]==='join'){$('h').textContent='Give your feedback';$('lead').textContent='Tell us who you are, then comment right on the screens.';$('form').hidden=false;$('small').hidden=false;
+  $('form').onsubmit=async e=>{e.preventDefault();say('');$('go').disabled=true;try{await post('join',{key:m[2],name:$('name').value,email:$('email').value});enter()}catch(x){say(x.message);$('go').disabled=false}}}
+else post(m[1]==='own'?'own':'enter',{key:m[2]}).then(enter,x=>stuck('This link does not work',x.message));
+}
+</script></body></html>

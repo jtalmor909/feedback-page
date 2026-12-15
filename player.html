@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Video</title>
+<style>html,body,#v{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}#v{position:relative}</style></head><body><div id="v"></div>
+<script>
+/* Plays one Blings demo link with the Blings Player SDK. Runs in a sandbox with its own origin, so nothing here can read
+   the feedback page. It talks to that page only through messages: in {url, at} then {seek}; out {ready}, {time}, {error}. */
+{
+  const say = message => parent.postMessage({ feedbackPlayer: 1, ...message }, '*');
+  const json = text => { try { return JSON.parse(text); } catch { return undefined; } };
+  const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+  let player, target, up = false;
+
+  // The same options and the same data order as tools.blings.io/demo, so this plays what the link plays.
+  function read(url) {
+    const query = new URLSearchParams(new URL(url).hash.split('?').slice(1).join('?'));
+    const list = text => (text || '').split(',').map(part => part.trim()).filter(Boolean);
+    const ids = ['dataid', 'blingsid', 'id', 'dataId', 'blingsId'].flatMap(name => query.getAll(name)).flatMap(text => Array.isArray(json(text)) ? json(text).map(String) : list(text));
+    const settings = {};
+    for (const name of ['showTimeline', 'rightToLeft', 'hideFullScreenBtn', 'isCyclic']) if (query.get(name)) settings[name] = query.get(name) === 'true';
+    if (query.get('sm')) settings.storiesMode = query.get('sm') === 'true';
+    if (query.get('bgColor')) settings.bgColor = '#' + query.get('bgColor').replace(/^#/, '');
+    const flow = list(query.get('flow')).map(name => name.startsWith('scene:') ? name.slice(6).trim() : { lineup: name.replace(/^lineup:/, '').trim() });
+    const scenes = list(query.get('scenes')).map(part => json(part) ?? part);
+    return { id: query.get('projectId') || query.get('p'), env: (query.get('env') || '').toLowerCase(), version: query.get('draftVersion'), sdk: query.get('v'), ids, settings, scenes: scenes.length ? scenes : flow, data: object(json(query.get('data'))) || {} };
+  }
+
+  async function viewerData(link) {
+    const api = link.env === 'dev' ? 'https://dev.api.blings.io' : 'https://cdn.blings.io';
+    const get = path => fetch(api + path).then(r => r.ok ? r.json() : undefined).catch(() => undefined);
+    const draft = link.version && link.version !== 'published';
+    const [project, ...records] = await Promise.all([get(draft ? `/projects/draft/${link.id}/${link.version}` : `/projects/${link.id}`), ...link.ids.map(id => get(`/projects/${link.id}/${id}/data`))]);
+    const found = records.map(r => object(r?.data)).filter(Boolean);
+    const base = found.length ? Object.assign({}, ...found) : project?.data ?? project?.dataSchema?.examples?.[0];
+    return { ...object(base), ...link.data };
+  }
+
+  const sdk = link => new Promise((done, failed) => {
+    const script = document.createElement('script');
+    script.src = `https://assets.blings.io/scripts/${link.env === 'dev' ? 'msdkDev' : 'msdk4'}.js` + (link.sdk ? '?v=' + encodeURIComponent(link.sdk.replace(/\./g, '-')) : '');
+    script.onload = done; script.onerror = () => failed(Error('The Blings player could not be loaded.')); document.body.append(script);
+  });
+
+  // "at" is seconds from the start, or a scene name with seconds inside that scene. Playback starts a second early, to show the lead-in.
+  function frameOf(at) {
+    const rate = player.animation.frameRate;
+    if (at == null) return 0;
+    if (typeof at === 'number') return Math.max(0, at - 1) * rate;
+    const scene = scenes().find(s => s.name === at.scene);
+    if (!scene) { say({ note: `This version has no scene called “${at.scene}”, so it plays from the start.` }); return 0; }
+    return scene.start * rate + Math.max(0, (at.time || 0) - 1) * rate;
+  }
+  function scenes() {
+    const marks = (player.animationData?.markers || []).filter(m => m.videoPartName).map(m => ({ name: m.videoPartName, start: m.tm / player.animation.frameRate }));
+    return marks.length ? marks : (player.sceneTracker?.scenes || []).map(s => ({ name: s.cm, start: s.tm / player.animation.frameRate }));
+  }
+  async function seek(at) {
+    target = at; if (!up) return;
+    const frame = Math.min(Math.round(frameOf(at)), player.getTotalFrames() - 2);
+    player.hideCover?.(); await player.seekTo(frame, true);
+  }
+
+  async function start({ url, at }) {
+    target = at;
+    const link = read(url);
+    const [data] = await Promise.all([viewerData(link), sdk(link)]);
+    player = await BlingsPlayer.create({
+      project: { id: link.id, ...(link.ids.length && { dataId: link.ids }), ...(link.version && { version: link.version }), ...(link.env && { env: link.env }) },
+      settings: { container: document.getElementById('v'), cinematic: true, avoidErrorTracking: true, ...link.settings },
+      ...(link.scenes.length && { scenes: link.scenes }), data,
+      rest: { analyticsConfig: { disable: true } }, // a review is not a customer view
+    });
+    if (!player?.animation) throw Error('The Blings player did not start.');
+    // While it sets up its cover the player jumps back to the start, so wait until that is over before the first jump.
+    await new Promise(done => { player.EE.on('onCoverClickable', () => setTimeout(done, 60)); setTimeout(done, 6000); });
+    up = true;
+    say({ ready: 1, ratio: player.ratio, total: player.getTotalFrames() / player.animation.frameRate });
+    await seek(target);
+    setInterval(() => say({ time: player.animation.currentFrame / player.animation.frameRate, playing: !!player.playing }), 250);
+  }
+
+  let started = false;
+  addEventListener('message', event => {
+    if (event.source !== parent || !object(event.data)) return;
+    if (event.data.url && !started) { started = true; start(event.data).catch(error => say({ error: String(error.message || error) })); }
+    else if ('seek' in event.data) seek(event.data.seek).catch(error => say({ error: String(error.message || error) }));
+  });
+  say({ hello: 1 });
+}
+</script></body></html>
