@@ -25,11 +25,11 @@ const $=id=>document.getElementById(id),root=location.pathname.split('/').slice(
 const say=t=>{$('err').textContent=t;$('err').hidden=!t};
 async function post(what,body){const r=await fetch(root+what,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(await r.text())}
 // The key leaves the address bar once it is used, so it is not copied or shared by accident.
-const enter=()=>{history.replaceState(null,'',location.pathname);location.reload()};
+const enter=()=>{history.replaceState(null,'',location.pathname+location.search);location.reload()};
 const stuck=(h,t)=>{$('h').textContent=h;$('lead').textContent=t};
 addEventListener('hashchange',()=>location.reload());
 if(!m)stuck('This page needs your link','Open the full link you were sent. If you have it and still see this, ask the sender for a new one.');
-else if(m[1]==='join'){$('h').textContent='Give your feedback';$('lead').textContent='Tell us who you are, then comment right on the screens.';$('form').hidden=false;$('small').hidden=false;
+else if(m[1]==='join'){$('h').textContent='Give your feedback';$('lead').textContent='Tell us who you are, then comment right on the '+(/^\/s\/v-/.test(location.pathname)?'video':'screens')+'.';$('form').hidden=false;$('small').hidden=false;
   $('form').onsubmit=async e=>{e.preventDefault();say('');$('go').disabled=true;try{await post('join',{key:m[2],name:$('name').value,email:$('email').value});enter()}catch(x){say(x.message);$('go').disabled=false}}}
 else post(m[1]==='own'?'own':'enter',{key:m[2]}).then(enter,x=>stuck('This link does not work',x.message));
 }

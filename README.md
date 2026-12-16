@@ -1,6 +1,6 @@
 # Feedback page
 
-A Claude Code skill. It puts screens, designs, video frames or copy on a page where people pin comments, mark areas and write notes, then brings the feedback back into your Claude session.
+A Claude Code skill. It puts a playing Blings video, screens, designs or copy on a page where people pin comments, mark areas and write notes, then brings the feedback back into your Claude session.
 
 - Say **"feedback page"** for a hosted page with a link you can send to anyone.
 - Say **":feedback"** for a local page that only you see, on your Mac.
@@ -16,6 +16,10 @@ git clone https://github.com/jtalmor909/feedback-page.git ~/.claude/skills/feedb
 Start a new Claude session and say ":feedback".
 
 Already have a `~/.claude/skills/feedback-page` folder from before? Move it out of `~/.claude/skills` first, then run the command above. Your pages, comments and site settings are stored elsewhere and stay.
+
+## Somebody sent you a feedback link?
+
+Open it in your browser. You do not need this skill, Claude or an account. Use the whole link, including the part after `#`.
 
 ## Updates
 
@@ -57,6 +61,12 @@ git -C ~/.claude/skills/feedback-page commit -m "What changed"
 
 ```bash
 git -C ~/.claude/skills/feedback-page push
+```
+
+If files in `site/`, `player.html`, `page.html` or `glass/` changed, also update your own site:
+
+```bash
+node ~/.claude/skills/feedback-page/site.mjs deploy
 ```
 
 Everyone gets it the next time they use the skill in a new session.

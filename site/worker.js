@@ -1,12 +1,16 @@
 // Hosted feedback pages. One Cloudflare Worker, a D1 database (DB) and a KV store for the images (IMAGES).
 // People see only their own comments. The owner sees a comment only after its writer submits it.
 import PAGE from '../page.html';
-import PLAYER from '../player.html';
+import PLAYER_HTML from '../player.html';
+import GLASS from '../glass/blings-glass-player.js.txt';
 import SIGNIN from './signin.html';
 import REVIEW from './review.html';
+import VIDEO from './video.html';
 import F1 from '../fonts/InstrumentSans-latin.woff2';
 import F2 from '../fonts/InstrumentSans-latinext.woff2';
 
+// The Blings glass player goes into the video frame as text, unchanged. The frame starts it on a clock that can be stopped.
+const PLAYER = PLAYER_HTML.replace('"__GLASS__"', () => JSON.stringify(GLASS).replaceAll('<', '\\u003c'));
 const FONTS = { 'InstrumentSans-latin.woff2': F1, 'InstrumentSans-latinext.woff2': F2 };
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif' };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, FILE = /^[a-f0-9]{20}\.(png|jpe?g|webp|gif|svg|avif)$/;
@@ -19,9 +23,9 @@ const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d; };
 const reply = (code, type, body, extra = {}) => new Response(body, { status: code, headers: { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Robots-Tag': 'noindex, nofollow', 'Strict-Transport-Security': 'max-age=31536000', 'Content-Security-Policy': "default-src 'none'; sandbox", ...extra } });
 const json = (d, extra) => reply(200, 'application/json', JSON.stringify(d), extra);
-function html(text, code = 200) {
+function html(text, code = 200, connect = '') {
   const nonce = key();
-  return reply(code, 'text/html; charset=utf-8', text.replaceAll('__NONCE__', nonce), { 'Content-Security-Policy': `default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'nonce-${nonce}'; font-src 'self'; frame-src 'self'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
+  return reply(code, 'text/html; charset=utf-8', text.replaceAll('__NONCE__', nonce), { 'Content-Security-Policy': `default-src 'none'; img-src 'self'; connect-src 'self'${connect}; style-src 'nonce-${nonce}'; font-src 'self'; frame-src 'self'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
 }
 const cookie = (req, name) => (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1) || '';
 const setCookie = (name, value, path, age) => ({ 'Set-Cookie': `${name}=${value}; Path=${path}; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax` });
@@ -53,7 +57,36 @@ async function addPerson(env, slug, { name, email }, via) {
   await env.DB.prepare('INSERT INTO people (id, slug, name, email, key_hash, via, created) VALUES (?,?,?,?,?,?,?)').bind(id, slug, name, email, await hash(k), via, now()).run();
   return { id, key: k };
 }
-const out = c => ({ id: c.id, item: c.item, kind: c.kind, text: c.text, sent: c.sent, ...(c.kind === 'pin' ? { n: c.num, img: c.img, x: c.x, y: c.y, ...(c.w != null ? { w: c.w, h: c.h } : {}) } : {}), ...(c.removed ? { removed: true } : {}) });
+/* Video review: one page per Blings project, at /v/<project id>. The pages share one link key, so the same link works for any project. */
+const VIDEO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, videoOf = slug => slug.startsWith('v-') && VIDEO_ID.test(slug.slice(2)) ? slug.slice(2) : '';
+async function videoKey(env, fresh) {
+  if (fresh) { const k = key(); await env.DB.batch([env.DB.prepare("INSERT OR REPLACE INTO settings (k,v) VALUES ('video',?)").bind(k), env.DB.prepare("UPDATE projects SET join_key=? WHERE slug LIKE 'v-%' AND length(slug)=38").bind(k)]); return k; }
+  await env.DB.prepare("INSERT OR IGNORE INTO settings (k,v) VALUES ('video',?)").bind(key()).run(); return (await env.DB.prepare("SELECT v FROM settings WHERE k='video'").first()).v;
+}
+// The flow to play when the link names none: "main", else the one the project starts with. Without a flow only the first scene plays.
+function firstFlow(diagram) {
+  const nodes = (diagram?.nodes || []).filter(x => typeof x?.lineupId === 'string' && x.lineupId), into = new Set((diagram?.edges || []).map(e => e?.target));
+  return (nodes.find(x => x.lineupId === 'main') || nodes.find(x => !into.has(x.id)) || nodes[0])?.lineupId || '';
+}
+async function addVideo(env, slug, query = '', next, personas) {
+  const id = videoOf(slug), r = await fetch('https://cdn.blings.io/v2/public/project/' + id), d = r.ok ? await r.json().catch(() => null) : null, old = (await roundList(env, slug)).at(-1), before = old && (await round(env, slug, old.n)).page, given = !!query || !!personas, params = new URLSearchParams(query || before?.query || '');
+  if (personas && (!Array.isArray(personas) || personas.length > 30 || personas.some(p => !clean(p?.name, 80) || !p.data || typeof p.data !== 'object' || Array.isArray(p.data) || JSON.stringify(p.data).length > 7500))) throw new Stop(400, 'Personas: up to 30, each with a name and data of at most 7500 characters.');
+  const cast = personas ? personas.map(p => ({ name: clean(p.name, 80), data: p.data })) : before?.personas;
+  if (!params.has('flow') && !params.has('scenes')) { const flow = firstFlow(d?.flowDiagram); if (flow) params.set('flow', flow); } query = params.toString();
+  if (!d?.videoParts?.length) throw new Stop(404, 'There is no published Blings video with this project ID.');
+  const title = clean(d.title, 200) || 'Video', last = (await roundList(env, slug)).at(-1), n = last ? last.n + (next ? 1 : 0) : 1, join = await videoKey(env);
+  const page = { title, video: id, query, version: String(n), ...(cast?.length ? { personas: cast } : {}), items: [{ id: 'video', title, images: [{ label: 'Video' }] }] };
+  await env.DB.batch([env.DB.prepare('INSERT INTO projects (slug,title,join_key,created) VALUES (?,?,?,?) ON CONFLICT (slug) DO UPDATE SET title=excluded.title').bind(slug, title, join, now()),
+    env.DB.prepare(`INSERT INTO rounds (slug,n,page,created) VALUES (?,?,?,?) ON CONFLICT (slug,n) DO ${given ? 'UPDATE SET page=excluded.page' : 'NOTHING'}`).bind(slug, n, JSON.stringify(page), now())]);
+  return { round: n, join, title };
+}
+// Where and when a video comment is: time, scene, persona, and the data that differs from the project's own.
+function momentOf(m) {
+  const t = (v, n) => v === undefined || typeof v === 'string' && v.length <= n, s = v => v === undefined || typeof v === 'number' && v >= 0 && v < 36000;
+  if (!m || typeof m !== 'object' || typeof m.t !== 'number' || !s(m.t) || !s(m.into) || !t(m.scene, 200) || !t(m.persona, 220) || m.data !== undefined && (!m.data || typeof m.data !== 'object' || Array.isArray(m.data))) throw new Stop(400);
+  const text = JSON.stringify({ t: m.t, scene: m.scene, into: m.into, persona: m.persona, data: m.data }); if (text.length > 12000) throw new Stop(413); return text;
+}
+const out = c => ({ id: c.id, item: c.item, kind: c.kind, text: c.text, sent: c.sent, ...(c.kind === 'pin' ? { n: c.num, img: c.img, x: c.x, y: c.y, ...(c.w != null ? { w: c.w, h: c.h } : {}) } : {}), ...(c.moment ? { moment: JSON.parse(c.moment) } : {}), ...(c.removed ? { removed: true } : {}) });
 const bump = (env, k) => env.DB.prepare('INSERT INTO subs (slug, n, person, rev) VALUES (?,?,?,1) ON CONFLICT (slug, n, person) DO UPDATE SET rev=rev+1 RETURNING rev').bind(...k);
 async function statusOf(env, k, rounds, page, open) {
   const s = await env.DB.prepare('SELECT * FROM subs WHERE slug=? AND n=? AND person=?').bind(...k).first();
@@ -64,7 +97,7 @@ async function put(env, k, page, b) {
   const item = page.items.find(i => i.id === b.item);
   if (!item || !ID.test(b.id || '') || typeof b.text !== 'string') throw new Stop(400);
   if (b.text.length > MAX_TEXT) throw new Stop(413);
-  const pin = b.kind === 'pin';
+  const pin = b.kind === 'pin', moment = page.video && pin ? momentOf(b.moment) : null;
   if (pin ? !(Number.isInteger(b.img) && item.images[b.img] && num(b.x) && num(b.y)) : b.kind !== 'note' || b.id !== 'note-' + b.item) throw new Stop(400);
   const area = pin && (b.w !== undefined || b.h !== undefined);
   if (area && !(num(b.w) && num(b.h) && b.w > 0 && b.h > 0 && b.x + b.w <= 100.1 && b.y + b.h <= 100.1)) throw new Stop(400);
@@ -78,8 +111,8 @@ async function put(env, k, page, b) {
   const v = pin ? [b.img, b.x, b.y, area ? b.w : null, area ? b.h : null] : [null, null, null, null, null];
   const [, r] = await env.DB.batch([
     env.DB.prepare('INSERT INTO comments (slug,n,person,id,item,kind,num,img,x,y,w,h,text) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (slug,n,person,id) DO UPDATE SET img=excluded.img,x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,text=excluded.text,removed=0').bind(...k, b.id, b.item, b.kind, no, ...v, b.text),
-    bump(env, k)]);
-  return { comment: out({ id: b.id, item: b.item, kind: b.kind, text: b.text, sent: old?.sent ?? null, num: no, img: v[0], x: v[1], y: v[2], w: v[3], h: v[4] }), rev: r.results[0].rev };
+    bump(env, k), ...(moment ? [env.DB.prepare('INSERT OR REPLACE INTO moments (slug,n,person,id,moment) VALUES (?,?,?,?,?)').bind(...k, b.id, moment)] : [])]);
+  return { comment: out({ moment, id: b.id, item: b.item, kind: b.kind, text: b.text, sent: old?.sent ?? null, num: no, img: v[0], x: v[1], y: v[2], w: v[3], h: v[4] }), rev: r.results[0].rev };
 }
 async function drop(env, k, id) {
   if (!ID.test(id || '')) throw new Stop(400);
@@ -102,13 +135,13 @@ async function submit(env, k) {
 const DECISIONS = ['', 'do', 'skip', 'later'];
 async function reviewData(env, slug, r) {
   const [c, p, d, s] = await env.DB.batch([
-    env.DB.prepare('SELECT * FROM comments WHERE slug=? AND n=? AND sent IS NOT NULL ORDER BY person, num').bind(slug, r.n),
+    env.DB.prepare('SELECT c.*, m.moment FROM comments c LEFT JOIN moments m USING (slug, n, person, id) WHERE c.slug=? AND c.n=? AND c.sent IS NOT NULL ORDER BY c.person, c.num').bind(slug, r.n),
     env.DB.prepare('SELECT id, name, email, via, created, key_hash IS NOT NULL active FROM people WHERE slug=? ORDER BY created').bind(slug),
     env.DB.prepare('SELECT * FROM cards WHERE slug=? AND n=?').bind(slug, r.n),
     env.DB.prepare('SELECT person, at FROM subs WHERE slug=? AND n=? AND sends>0').bind(slug, r.n)]);
-  const comments = c.results.filter(x => x.sent.trim()).map(x => ({ ref: x.person + '.' + x.id, person: x.person, item: x.item, kind: x.kind, n: x.num, img: x.img, x: x.x, y: x.y, w: x.w, h: x.h, text: x.sent, at: x.sent_at }));
+  const comments = c.results.filter(x => x.sent.trim()).map(x => ({ ref: x.person + '.' + x.id, person: x.person, item: x.item, kind: x.kind, n: x.num, img: x.img, x: x.x, y: x.y, w: x.w, h: x.h, text: x.sent, at: x.sent_at, ...(x.moment ? { moment: JSON.parse(x.moment) } : {}) }));
   const left = new Map(comments.map(x => [x.ref, x])), cards = [];
-  for (const k of d.results) { const refs = JSON.parse(k.refs).filter(f => left.has(f)); if (!refs.length) continue; const changed = !!k.decision && refs.some(f => left.get(f).at > k.at); refs.forEach(f => left.delete(f)); cards.push({ id: k.id, refs, title: k.title, hint: k.hint, suggest: k.suggest, decision: k.decision, note: k.note, ...(changed ? { changed } : {}) }); }
+  for (const k of d.results) { const refs = JSON.parse(k.refs).filter(f => left.has(f)); if (!refs.length) continue; const changed = !!k.decision && refs.some(f => left.get(f).at > k.at); refs.forEach(f => left.delete(f)); cards.push({ id: k.id, refs, title: k.title, hint: k.hint, suggest: k.suggest, decision: k.decision, note: k.note, at: k.at, ...(changed ? { changed } : {}) }); }
   for (const f of left.keys()) cards.push({ id: '', refs: [f], title: '', hint: '', suggest: '', decision: '', note: '' });
   const at = new Map(s.results.map(x => [x.person, x.at]));
   return { page: r.page, round: r.n, created: r.created, comments, cards, people: p.results.map(x => ({ ...x, active: !!x.active, submitted: at.get(x.id) || null })) };
@@ -121,7 +154,26 @@ async function regroup(env, slug, n, refs, add) {
   for (const k of add) q.push(env.DB.prepare('INSERT INTO cards (slug,n,id,refs,title,hint,suggest,decision,note,at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(slug, n, 'k' + key().replace(/[^A-Za-z0-9]/g, '').slice(0, 14), JSON.stringify(k.refs), k.title || '', k.hint || '', k.suggest || '', k.decision || '', k.note || '', k.at || now()));
   if (q.length) await env.DB.batch(q);
 }
+/* ---------- the Claude session a page is linked to ---------- */
+const linkOf = (env, slug) => env.DB.prepare('SELECT * FROM links WHERE slug=?').bind(slug).first();
+async function linkTo(env, slug, b) {
+  if (typeof b.session !== 'string' || !/^[A-Za-z0-9-]{8,80}$/.test(b.session)) return;
+  await env.DB.prepare("INSERT INTO links (slug,session,name) VALUES (?1,?2,?3) ON CONFLICT (slug) DO UPDATE SET name=CASE WHEN ?3='' AND session=?2 THEN name ELSE ?3 END, beat=CASE WHEN session=?2 THEN beat END, session=?2").bind(slug, b.session, clean(b.name, 120)).run();
+}
+// What the owner may see of it. "live" means the session listened in the last 3 minutes.
+const linkView = l => l ? { name: l.name, live: !!l.beat && Date.now() - Date.parse(l.beat) < 180e3, sent: l.sent, round: l.round } : null;
 async function reviewAct(env, slug, r, what, b) {
+  if (what === 'handoff') { // the owner presses "Send to Claude"
+    const x = await env.DB.prepare('UPDATE links SET sent=?, round=? WHERE slug=?').bind(now(), r.n, slug).run(); if (!x.meta.changes) throw new Stop(409);
+    return { link: linkView(await linkOf(env, slug)) };
+  }
+  if (what === 'person') { // use, or do not use, everything one person sent. Cards shared with other people stay as they are.
+    if (!DECISIONS.includes(b.decision)) throw new Stop(400); const { cards: all } = await reviewData(env, slug, r), own = all.filter(c => c.refs.every(f => f.startsWith(b.person + '.'))); if (!own.length) throw new Stop(409);
+    const at = now(), old = own.filter(c => c.id), fresh = own.filter(c => !c.id);
+    if (old.length) await env.DB.batch(old.map(c => env.DB.prepare('UPDATE cards SET decision=?, at=? WHERE slug=? AND n=? AND id=?').bind(b.decision, at, slug, r.n, c.id)));
+    if (fresh.length) await regroup(env, slug, r.n, fresh.flatMap(c => c.refs), fresh.map(c => ({ ...c, decision: b.decision, at })));
+    return reviewData(env, slug, r);
+  }
   const { cards } = await reviewData(env, slug, r), refs = refsOf(b.refs), real = new Set(cards.flatMap(c => c.refs)); if (refs.some(f => !real.has(f))) throw new Stop(409);
   const hit = cards.filter(c => c.refs.some(f => refs.includes(f)));
   if (what === 'merge') { // a merged card needs a fresh decision, unless all its parts had the same one
@@ -143,7 +195,11 @@ async function admin(req, env, path) {
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   if (!env.ADMIN_HASH || !same(await hash(t), env.ADMIN_HASH)) throw new Stop(401);
   const [slug, what = '', extra] = path, get = req.method === 'GET';
-  if (get && !slug) return json({ projects: (await env.DB.prepare("SELECT p.slug, p.title, p.open, p.created, (SELECT MAX(n) FROM rounds r WHERE r.slug=p.slug) round, (SELECT COUNT(DISTINCT person) FROM subs s WHERE s.slug=p.slug AND sends>0) submitted FROM projects p ORDER BY p.created DESC").all()).results });
+  if (get && !slug) return json({ projects: (await env.DB.prepare("SELECT p.slug, p.title, p.open, p.created, l.session, l.name session_name, l.beat, l.sent, l.round sent_round, (SELECT MAX(at) FROM subs s WHERE s.slug=p.slug AND sends>0) last, (SELECT MAX(n) FROM rounds r WHERE r.slug=p.slug) round, (SELECT COUNT(DISTINCT person) FROM subs s WHERE s.slug=p.slug AND sends>0) submitted FROM projects p LEFT JOIN links l USING (slug) ORDER BY p.created DESC").all()).results });
+  if (req.method === 'POST' && slug === '-' && what === 'listen') { // a session waits here: which of its pages have news? At most one write a minute.
+    const b = await body(req), { results } = await env.DB.prepare('SELECT l.slug, p.title, l.beat, l.sent, l.round, (SELECT MAX(at) FROM subs s WHERE s.slug=l.slug AND sends>0) last FROM links l JOIN projects p USING (slug) WHERE l.session=?').bind(String(b.session)).all();
+    if (results.some(x => !x.beat || Date.now() - Date.parse(x.beat) > 60e3)) await env.DB.prepare('UPDATE links SET beat=? WHERE session=?').bind(now(), String(b.session)).run(); return json({ pages: results });
+  }
   if (!ID.test(slug || '')) throw new Stop(400);
   const p = await project(env, slug);
   if (req.method === 'PUT' && what === 'image') {
@@ -154,23 +210,26 @@ async function admin(req, env, path) {
   if (req.method === 'POST' && what === 'round') {
     const b = await body(req, 1.5e6), page = b.page; if (!page?.title || !Array.isArray(page.items) || !page.version) throw new Stop(400);
     const last = (await roundList(env, slug)).at(-1), prev = last && await round(env, slug, last.n);
+    if (last) await linkTo(env, slug, b);
     if (prev?.page.version === page.version) return json({ round: last.n, same: true, join: p.join_key });
     let n = (last?.n || 0) + 1;
     if (b.replace && last) { if (await env.DB.prepare('SELECT 1 FROM comments WHERE slug=? AND n=? LIMIT 1').bind(slug, last.n).first()) throw new Stop(409, 'Round ' + last.n + ' already has comments, so it cannot be replaced. Publish a new round.'); n = last.n; }
     const join = p?.join_key || key();
     await env.DB.batch([env.DB.prepare('INSERT INTO projects (slug,title,join_key,created) VALUES (?,?,?,?) ON CONFLICT (slug) DO UPDATE SET title=excluded.title').bind(slug, page.title, join, now()), env.DB.prepare('INSERT OR REPLACE INTO rounds (slug,n,page,created) VALUES (?,?,?,?)').bind(slug, n, JSON.stringify(page), now())]);
-    return json({ round: n, join });
+    await linkTo(env, slug, b); return json({ round: n, join });
   }
+  if (req.method === 'POST' && what === 'video') { const b = await body(req, 3e5); if (!videoOf(slug)) throw new Stop(400, 'That is not a Blings project ID.'); const v = await addVideo(env, slug, clean(b.query, 1000), b.next, b.personas); await linkTo(env, slug, b); return json(v); }
   if (!p) throw new Stop(404, 'No such page');
   const rounds = await roundList(env, slug), r = await round(env, slug, +(new URL(req.url).searchParams.get('round')) || rounds.at(-1)?.n || 0); if (!r) throw new Stop(404, 'No such round');
-  if (get && what === 'info') return json({ title: p.title, open: !!p.open, join: p.join_key, rounds });
+  if (get && what === 'info') return json({ title: p.title, open: !!p.open, join: p.join_key, rounds, link: await linkOf(env, slug) });
   if (get && what === 'review') return json({ rounds, ...await reviewData(env, slug, r) });
   if (req.method === 'POST') {
     const b = await body(req);
+    if (what === 'link') { if (b.session === '') await env.DB.prepare('DELETE FROM links WHERE slug=?').bind(slug).run(); else await linkTo(env, slug, b); return json({ title: p.title, link: await linkOf(env, slug) }); }
     if (what === 'owner') { const k = key(); await env.DB.batch([env.DB.prepare('DELETE FROM owners WHERE expires<?').bind(Date.now()), env.DB.prepare("INSERT INTO owners (hash,kind,expires) VALUES (?,'link',?)").bind(await hash(k), Date.now() + 15 * 60e3)]); return json({ key: k }); }
     if (what === 'people') { const w = who(b), { key: k } = await addPerson(env, slug, w, 'invited'); return json({ ...w, key: k }); }
     if (what === 'block') { const x = await env.DB.prepare('UPDATE people SET key_hash=NULL WHERE slug=? AND id=?').bind(slug, String(b.id)).run(); return json({ changed: x.meta.changes }); }
-    if (what === 'set') { if (typeof b.open === 'boolean') await env.DB.prepare('UPDATE projects SET open=? WHERE slug=?').bind(b.open ? 1 : 0, slug).run(); let join = p.join_key; if (b.newJoin) { join = key(); await env.DB.prepare('UPDATE projects SET join_key=? WHERE slug=?').bind(join, slug).run(); } return json({ join, open: b.open ?? !!p.open }); }
+    if (what === 'set') { if (typeof b.open === 'boolean') await env.DB.prepare('UPDATE projects SET open=? WHERE slug=?').bind(b.open ? 1 : 0, slug).run(); let join = p.join_key; if (b.newJoin && videoOf(slug)) join = await videoKey(env, true); else if (b.newJoin) { join = key(); await env.DB.prepare('UPDATE projects SET join_key=? WHERE slug=?').bind(join, slug).run(); } return json({ join, open: b.open ?? !!p.open }); }
     if (what === 'cards') { // Claude's grouping. Cards the owner already decided on are never touched.
       if (!Array.isArray(b.cards) || b.cards.length > 300) throw new Stop(400);
       const d = await reviewData(env, slug, r), fixed = new Set(d.cards.filter(c => c.decision || c.note).flatMap(c => c.refs)), known = new Set(d.comments.map(c => c.ref)), used = new Set(), skipped = [], add = [];
@@ -188,7 +247,7 @@ async function admin(req, env, path) {
     for (const f of some) await env.IMAGES.delete(slug + '/' + f);
     if (some.length) await env.DB.batch(some.map(f => env.DB.prepare('DELETE FROM images WHERE slug=? AND file=?').bind(slug, f)));
     if (files.length > 40) return json({ more: true });
-    await env.DB.batch(['comments', 'subs', 'cards', 'people', 'rounds', 'projects'].map(x => env.DB.prepare(`DELETE FROM ${x} WHERE slug=?`).bind(slug))); return json({ removed: true });
+    await env.DB.batch(['comments', 'moments', 'subs', 'cards', 'links', 'people', 'rounds', 'projects'].map(x => env.DB.prepare(`DELETE FROM ${x} WHERE slug=?`).bind(slug))); return json({ removed: true });
   }
   throw new Stop(404);
 }
@@ -200,6 +259,7 @@ async function handle(req, env) {
   // The video frame. It holds no page data, and the sandbox gives it an origin of its own.
   if (get && url.pathname === '/player') return reply(200, 'text/html; charset=utf-8', PLAYER, { 'Content-Security-Policy': `sandbox allow-scripts allow-popups; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: blob:; style-src 'unsafe-inline' https:; img-src https: data: blob:; media-src https: data: blob:; font-src https: data: blob:; connect-src https: data: blob:; worker-src blob:; frame-src https:; base-uri 'none'; form-action 'none'; frame-ancestors ${url.origin}` });
   if (path[0] === 'api' && path[1] === 'admin') return admin(req, env, path.slice(2).filter(Boolean));
+  if (get && path[0] === 'v') { const id = (path[1] || url.searchParams.get('p') || url.searchParams.get('projectId') || '').toLowerCase(); if (!VIDEO_ID.test(id)) throw new Stop(404, 'Put a Blings project ID at the end of this address: /v/<project id>'); return new Response(null, { status: 302, headers: { Location: `/s/v-${id}/${url.search}`, 'Cache-Control': 'no-store' } }); }
   if (path[0] !== 's' || !ID.test(path[1] || '')) throw new Stop(404);
   const slug = path[1], rest = path.slice(2), root = `/s/${slug}/`;
   if (path.length === 2) return new Response(null, { status: 302, headers: { Location: root } });
@@ -208,7 +268,8 @@ async function handle(req, env) {
   if (!get && req.method !== 'POST') throw new Stop(405);
 
   if (!get && rest.length === 1 && ['join', 'enter', 'own'].includes(rest[0])) {
-    const b = await body(req, 4096), p = await project(env, slug), k = typeof b.key === 'string' ? b.key : '';
+    const b = await body(req, 4096), k = typeof b.key === 'string' ? b.key : ''; let p = await project(env, slug);
+    if (!p && rest[0] === 'join' && videoOf(slug) && same(k, await videoKey(env))) { await addVideo(env, slug); p = await project(env, slug); }
     if (rest[0] === 'own') {
       const h = await hash(k), ok = await env.DB.prepare("DELETE FROM owners WHERE hash=? AND kind='link' AND expires>?").bind(h, Date.now()).run();
       if (!p || !ok.meta.changes) throw new Stop(401, 'This owner link was already used or is older than 15 minutes. Ask Claude for a new one.');
@@ -224,6 +285,7 @@ async function handle(req, env) {
   const review = rest[0] === 'review', at = review ? rest.slice(1) : rest, owner = review || !cookie(req, 'p') ? await isOwner(req, env) : false;
   let me = review ? null : await person(req, env, slug);
   // The owner can comment too, as one more reviewer.
+  if (owner && get && videoOf(slug) && !await project(env, slug)) await addVideo(env, slug);
   if (!me && owner && !review && await project(env, slug)) { const id = 'owner-' + slug; await env.DB.prepare("INSERT OR IGNORE INTO people (id,slug,name,via,created) VALUES (?,?,?,'owner',?)").bind(id, slug, env.OWNER_NAME || 'Owner', now()).run(); me = { id, name: env.OWNER_NAME || 'Owner', via: 'owner' }; }
   if (review ? !owner : !me) { if (get && (!at[0] || /^\d+$/.test(at[0])) && at.length <= 2 && !at[1]) return html(SIGNIN); throw new Stop(401); }
   if (!get && rest[0] === 'leave') return json({ ok: true }, setCookie('p', '', root, 0));
@@ -231,11 +293,11 @@ async function handle(req, env) {
 
   const [p, rounds] = [await project(env, slug), await roundList(env, slug)]; if (!p || !rounds.length) throw new Stop(404);
   const latest = rounds.at(-1).n;
-  if (get && (at.length === 0 || (at.length === 1 && !at[0]))) return new Response(null, { status: 302, headers: { Location: root + (review ? 'review/' : '') + latest + '/', 'Cache-Control': 'no-store' } });
+  if (get && (at.length === 0 || (at.length === 1 && !at[0]))) return new Response(null, { status: 302, headers: { Location: root + (review ? 'review/' : '') + latest + '/' + url.search, 'Cache-Control': 'no-store' } });
   const n = /^[1-9]\d{0,5}$/.test(at[0]) ? +at[0] : 0, what = at.slice(1).join('/');
   if (!rounds.some(r => r.n === n)) throw new Stop(404);
   if (at.length === 1) return new Response(null, { status: 302, headers: { Location: url.pathname + '/' } });
-  if (get && what === '') return html(review ? REVIEW : PAGE);
+  if (get && what === '') return review ? html(REVIEW) : videoOf(slug) ? html(VIDEO, 200, ' https://cdn.blings.io') : html(PAGE);
   if (get && at[1] === 'assets') {
     if (at.length !== 3 || !FILE.test(at[2])) throw new Stop(404);
     const f = await env.IMAGES.get(slug + '/' + at[2], 'stream'); if (!f) throw new Stop(404);
@@ -243,14 +305,14 @@ async function handle(req, env) {
   }
   const r = await round(env, slug, n);
   if (review) {
-    if (get && what === 'data') return json({ ...await reviewData(env, slug, r), rounds, title: p.title, open: !!p.open, join: url.origin + root + '#join=' + p.join_key });
-    if (!get && ['merge', 'split', 'decide'].includes(what)) return json(await reviewAct(env, slug, r, what, await body(req)));
+    if (get && what === 'data') return json({ ...await reviewData(env, slug, r), rounds, title: p.title, open: !!p.open, link: linkView(await linkOf(env, slug)), join: url.origin + root + '#join=' + p.join_key });
+    if (!get && ['merge', 'split', 'decide', 'person', 'handoff'].includes(what)) return json(await reviewAct(env, slug, r, what, await body(req)));
     throw new Stop(404);
   }
   const k = [slug, n, me.id], st = () => statusOf(env, k, rounds, r.page, p.open);
   if (get && what === 'status') return json(await st());
   if (get && what === 'data') {
-    const c = (await env.DB.prepare('SELECT * FROM comments WHERE slug=? AND n=? AND person=? ORDER BY num').bind(...k).all()).results;
+    const c = (await env.DB.prepare('SELECT c.*, m.moment FROM comments c LEFT JOIN moments m USING (slug, n, person, id) WHERE c.slug=? AND c.n=? AND c.person=? ORDER BY c.num').bind(...k).all()).results;
     await env.DB.prepare('UPDATE people SET seen=? WHERE id=?').bind(now(), me.id).run();
     return json({ page: r.page, player: true, hosted: { name: me.name, round: n, rounds, owner: me.via === 'owner' }, comments: c.map(out), ...await st() });
   }
