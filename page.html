@@ -105,7 +105,7 @@ figure.current .shot{box-shadow:0 0 0 3px var(--live)}figure.current figcaption>
   <div class="bar"><div class="head"><h1 id="title" dir="auto">Loading…</h1><div class="state"><span id="save" role="status">Loading…</span><span id="claude" role="status"></span></div></div>
     <button id="fresh" hidden>Show Claude’s update</button>
     <button id="help" aria-label="How does it work?" title="How does it work?">?</button>
-    <button id="export">Export JSON</button>
+    <button id="share" hidden>Copy link to share</button><button id="export">Export JSON</button>
     <details class="menu" id="options"><summary>Options</summary><div class="panel"><div id="layout"></div><div class="opt" id="hide" hidden><label><input type="checkbox" id="hidebox">Hide sent comments</label></div><button id="unsize" hidden>Reset frame size</button><button id="copy">Copy all comments</button><div id="account" hidden></div></div></details>
     <button id="send" disabled>Send to Claude</button></div>
   <div class="tools" id="tools" role="group" aria-label="Choose what to see" hidden><div id="view"></div><div id="watch" hidden></div><span id="count" role="status"></span><button id="viewall" hidden>Show everything</button></div>
@@ -486,7 +486,8 @@ $('export').onclick=()=>{
 
 /* Hosted on the web: several people comment, each on their own. Rounds are the versions of this page that were shared so far. */
 function setHosted(h){
-  hosted=h;latest=h.rounds.at(-1).n;Object.assign(LABEL,{new:'Not submitted',edited:'Edited, not submitted',sent:'Submitted'});
+  hosted=h;if(h.join)history.replaceState(null,'',location.pathname+location.search+'#join='+h.join);/* so a copied address works for others */$('share').hidden=!h.share;$('share').onclick=async()=>{try{await navigator.clipboard.writeText(hosted.share);toast('Link copied. Anyone with it can sign in and comment.')}catch{prompt('Copy this link:',hosted.share)}};
+  latest=h.rounds.at(-1).n;Object.assign(LABEL,{new:'Not submitted',edited:'Edited, not submitted',sent:'Submitted'});
   $('hide').querySelector('label').lastChild.textContent='Hide submitted comments';$('fresh').textContent='Open the new round';
   const a=$('account');a.hidden=false;
   if(h.rounds.length>1){const pick=el('select',{},...[...h.rounds].reverse().map(r=>el('option',{value:r.n,textContent:'Round '+r.n+(r.n===latest?' (latest)':'')+', '+new Date(r.created).toLocaleDateString([],{day:'numeric',month:'short'})})));
@@ -494,8 +495,8 @@ function setHosted(h){
   const me=el('p',{className:'me',textContent:'Signed in as '+h.name,dir:'auto'});a.append(me);
   if(h.owner){a.append(el('button',{textContent:'Review everyone’s feedback',onclick:async()=>{await flush();location.assign('../review/'+h.round+'/')}}))}
   else{
-    a.append(el('button',{textContent:'Copy my private link',title:'Open it on another device to continue as you. Do not share it.',onclick:async()=>{try{const r=await api('../mylink',{});await navigator.clipboard.writeText(r.link);toast('Copied. This link signs in as you, so keep it to yourself.')}catch{toast('Could not copy the link')}closeMenus()}}),
-      el('button',{textContent:'Sign out',onclick:async()=>{await flush();if(pending.size)return toast('Some comments are not saved yet');try{await api('../leave',{});location.assign('../')}catch{toast('Could not sign out')}}}));
+    a.append(el('button',{textContent:'Continue on another device',title:'Open it on another device to continue as you. Do not share it.',onclick:async()=>{try{const r=await api('../mylink',{});await navigator.clipboard.writeText(r.link);toast('Copied. This link signs in as you, so keep it to yourself.')}catch{toast('Could not copy the link')}closeMenus()}}),
+      el('button',{textContent:'Sign out',onclick:async()=>{await flush();if(pending.size)return toast('Some comments are not saved yet');try{await api('../leave',{});location.assign('../'+location.hash)}catch{toast('Could not sign out')}}}));
   }
   const last=STEPS.at(-1),more=STEPS.find(s=>s.title==='More options');
   last.title='Submit your feedback';last.text='Nobody else sees your comments until you click this. You can add more and submit again at any time.';

@@ -19,7 +19,7 @@ Already have a `~/.claude/skills/feedback-page` folder from before? Move it out 
 
 ## Somebody sent you a feedback link?
 
-Open it in your browser. You do not need this skill, Claude or an account. Use the whole link, including the part after `#`.
+Open it in your browser. You do not need this skill, Claude or an account. Use the whole link. To pass it on, use "Copy link to share" on the page.
 
 ## Updates
 

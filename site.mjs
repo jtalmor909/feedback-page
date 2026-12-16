@@ -31,7 +31,7 @@ const myPages = async () => SID ? (await api('GET', '')).projects.filter(p => p.
 // Without a slug: the page linked to this session.
 async function mine() { if (args[1]) return args[1]; const l = await myPages(); if (l.length === 1) return args[1] = l[0].slug; die(l.length ? 'this session has more than one page. Add a slug: ' + l.map(p => p.slug).join(', ') : 'no page is linked to this session. Add a slug, or run: link <slug>'); }
 const told = () => { if (SID) console.log(`Linked to this Claude session. Start in the background now, if it is not running: node ${JSON.stringify(fileURLToPath(import.meta.url))} wait`); };
-const need = (v, what) => v || die('missing: ' + what), base = slug => `${conf().url}/s/${slug}/`, q = () => opt.round ? '?round=' + encodeURIComponent(opt.round) : '';
+const need = (v, what) => v || die('missing: ' + what), share = (slug, k) => /^v-[0-9a-f-]{36}$/.test(slug) ? `${conf().url}/v/${slug.slice(2)}/${k}` : `${conf().url}/s/${slug}/join/${k}`, base = slug => `${conf().url}/s/${slug}/`, q = () => opt.round ? '?round=' + encodeURIComponent(opt.round) : '';
 
 /* ---------- setup ---------- */
 function wrangler(a, show) {
@@ -84,7 +84,7 @@ async function publish() {
   for (const f of missing) { const b = fs.readFileSync(path.join(dir, 'assets', f)); if (b.length > 20e6) die(`an image is larger than 20 MB (${f})`); await api('PUT', `${slug}/image/${f}`, null, b); }
   const r = await api('POST', slug + '/round', { page, replace: !!opt.replace, ...who() });
   console.log(r.same ? `Nothing changed: round ${r.round} already shows this.` : `Published "${page.title}" as round ${r.round} (${missing.length} new image${missing.length === 1 ? '' : 's'} uploaded).`);
-  console.log('Link to send (people sign in with name and email): ' + base(slug) + '#join=' + r.join); told();
+  console.log('Link to send (people sign in with name and email): ' + share(slug, r.join)); told();
 }
 // One page per Blings project. Takes a project ID or a tools.blings.io/demo link, whose flow, scenes and data IDs are kept.
 async function video() {
@@ -92,7 +92,7 @@ async function video() {
   for (const k of ['flow', 'scenes', 'dataid', 'blingsid', 'draftVersion', 'v', 'persona', 'sm', 'bgColor', 'rightToLeft', 'isCyclic']) for (const v of all.getAll(k)) keep.append(k, v);
   if (opt.flow) keep.set('flow', opt.flow);
   const r = await api('POST', 'v-' + id + '/video', { query: keep.toString(), next: !!opt['new-round'], ...(opt.personas ? { personas: cast(opt.personas, id) } : {}), ...who() });
-  console.log(`"${r.title}" is ready for video feedback, round ${r.round}. Its slug for pull, review and the other commands: v-${id}\nLink to send (people sign in with name and email, no Blings account): ${conf().url}/v/${id}#join=${r.join}\nThe same link works for any other published Blings video: change the project ID in it.`); told();
+  console.log(`"${r.title}" is ready for video feedback, round ${r.round}. Its slug for pull, review and the other commands: v-${id}\nLink to send (people sign in with name and email, no Blings account): ${share('v-' + id, r.join)}\nThe same link works for any other published Blings video: change the project ID in it.`); told();
 }
 async function link() {
   const slug = need(args[1], 'slug'); if (!SID) die('there is no Claude session here to link to');
@@ -117,11 +117,11 @@ async function wait() {
     await new Promise(r => setTimeout(r, Math.min(60000, 10000 * (1 + bad))));
   }
 }
-async function links() { const slug = await mine(), i = await api('GET', slug + '/info'); console.log(`${i.title}: ${i.rounds.length} round${i.rounds.length > 1 ? 's' : ''}, ${i.open ? 'open' : 'closed'}\nLink to send: ${base(slug)}#join=${i.join}\nClaude session: ${!i.link ? 'none' : i.link.session === SID ? 'this one' : i.link.name || 'another one'}`); }
+async function links() { const slug = await mine(), i = await api('GET', slug + '/info'); console.log(`${i.title}: ${i.rounds.length} round${i.rounds.length > 1 ? 's' : ''}, ${i.open ? 'open' : 'closed'}\nLink to send: ${share(slug, i.join)}\nClaude session: ${!i.link ? 'none' : i.link.session === SID ? 'this one' : i.link.name || 'another one'}`); }
 async function review() { const slug = await mine(), { key } = await api('POST', slug + '/owner', {}); console.log(`Owner link, works once within 15 minutes. Only for the owner, never for reviewers:\n${base(slug)}review#own=${key}`); }
 async function invite() { const slug = need(args[1], 'slug'), p = await api('POST', slug + '/people', { name: need(args[2], 'name'), email: args[3] || '' }); console.log(`Private link for ${p.name}. It signs in as them, so send it to them only:\n${base(slug)}#me=${p.key}`); }
 async function list() { const { projects } = await api('GET', ''); if (!projects.length) console.log('No pages yet.'); for (const p of projects) console.log(`- ${p.title} [${p.slug}]: round ${p.round}, ${p.submitted} submitted, ${p.open ? 'open' : 'closed'}, ${!p.session ? 'not linked to a session' : p.session === SID ? 'linked to this session' : 'linked to ' + (p.session_name || 'another session')}`); }
-async function set(what) { const slug = need(args[1], 'slug'), r = await api('POST', slug + '/set', what); console.log(what.newJoin ? `New link: ${base(slug)}#join=${r.join}\nThe old link no longer lets new people in. People who already signed in stay signed in.` : r.open ? 'Feedback is open.' : 'Feedback is closed. People can still read their comments.'); }
+async function set(what) { const slug = need(args[1], 'slug'), r = await api('POST', slug + '/set', what); console.log(what.newJoin ? `New link: ${share(slug, r.join)}\nThe old link no longer lets new people in. People who already signed in stay signed in.` : r.open ? 'Feedback is open.' : 'Feedback is closed. People can still read their comments.'); }
 async function block() { const r = await api('POST', need(args[1], 'slug') + '/block', { id: need(args[2], 'person id, from pull') }); console.log(r.changed ? 'Blocked. Their submitted comments stay.' : 'No such person.'); }
 async function remove() { const slug = need(args[1], 'slug'); if (opt.confirm !== slug) die(`this deletes the page, all rounds, images and everyone's feedback for good. Only after the user said yes: remove ${slug} --confirm ${slug}`); while ((await api('DELETE', slug)).more); console.log('Removed ' + slug + '.'); }
 

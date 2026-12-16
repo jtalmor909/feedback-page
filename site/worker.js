@@ -59,6 +59,7 @@ async function addPerson(env, slug, { name, email }, via) {
 }
 /* Video review: one page per Blings project, at /v/<project id>. The pages share one link key, so the same link works for any project. */
 const VIDEO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, videoOf = slug => slug.startsWith('v-') && VIDEO_ID.test(slug.slice(2)) ? slug.slice(2) : '';
+const shareLink = (origin, slug, k) => origin + (videoOf(slug) ? `/v/${videoOf(slug)}/` : `/s/${slug}/join/`) + k;
 async function videoKey(env, fresh) {
   if (fresh) { const k = key(); await env.DB.batch([env.DB.prepare("INSERT OR REPLACE INTO settings (k,v) VALUES ('video',?)").bind(k), env.DB.prepare("UPDATE projects SET join_key=? WHERE slug LIKE 'v-%' AND length(slug)=38").bind(k)]); return k; }
   await env.DB.prepare("INSERT OR IGNORE INTO settings (k,v) VALUES ('video',?)").bind(key()).run(); return (await env.DB.prepare("SELECT v FROM settings WHERE k='video'").first()).v;
@@ -259,6 +260,9 @@ async function handle(req, env) {
   // The video frame. It holds no page data, and the sandbox gives it an origin of its own.
   if (get && url.pathname === '/player') return reply(200, 'text/html; charset=utf-8', PLAYER, { 'Content-Security-Policy': `sandbox allow-scripts allow-popups; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: blob:; style-src 'unsafe-inline' https:; img-src https: data: blob:; media-src https: data: blob:; font-src https: data: blob:; connect-src https: data: blob:; worker-src blob:; frame-src https:; base-uri 'none'; form-action 'none'; frame-ancestors ${url.origin}` });
   if (path[0] === 'api' && path[1] === 'admin') return admin(req, env, path.slice(2).filter(Boolean));
+  // Links with the key in the path: /v/<project id>/<key> and /s/<slug>/join/<key>. Nothing after a "#" can get lost when they are copied.
+  const inPath = path[0] === 'v' ? path[2] : path[0] === 's' && path[2] === 'join' ? path[3] : '', go = to => new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  if (get && inPath && /^[A-Za-z0-9_-]{20,80}$/.test(inPath)) { const id = (path[1] || '').toLowerCase(), to = path[0] === 'v' ? 'v-' + id : path[1]; if (path[0] === 'v' ? !VIDEO_ID.test(id) : !ID.test(to)) throw new Stop(404); return go(`/s/${to}/${url.search}#join=${inPath}`); }
   if (get && path[0] === 'v') { const id = (path[1] || url.searchParams.get('p') || url.searchParams.get('projectId') || '').toLowerCase(); if (!VIDEO_ID.test(id)) throw new Stop(404, 'Put a Blings project ID at the end of this address: /v/<project id>'); return new Response(null, { status: 302, headers: { Location: `/s/v-${id}/${url.search}`, 'Cache-Control': 'no-store' } }); }
   if (path[0] !== 's' || !ID.test(path[1] || '')) throw new Stop(404);
   const slug = path[1], rest = path.slice(2), root = `/s/${slug}/`;
@@ -305,7 +309,7 @@ async function handle(req, env) {
   }
   const r = await round(env, slug, n);
   if (review) {
-    if (get && what === 'data') return json({ ...await reviewData(env, slug, r), rounds, title: p.title, open: !!p.open, link: linkView(await linkOf(env, slug)), join: url.origin + root + '#join=' + p.join_key });
+    if (get && what === 'data') return json({ ...await reviewData(env, slug, r), rounds, title: p.title, open: !!p.open, link: linkView(await linkOf(env, slug)), join: shareLink(url.origin, slug, p.join_key) });
     if (!get && ['merge', 'split', 'decide', 'person', 'handoff'].includes(what)) return json(await reviewAct(env, slug, r, what, await body(req)));
     throw new Stop(404);
   }
@@ -314,7 +318,7 @@ async function handle(req, env) {
   if (get && what === 'data') {
     const c = (await env.DB.prepare('SELECT c.*, m.moment FROM comments c LEFT JOIN moments m USING (slug, n, person, id) WHERE c.slug=? AND c.n=? AND c.person=? ORDER BY c.num').bind(...k).all()).results;
     await env.DB.prepare('UPDATE people SET seen=? WHERE id=?').bind(now(), me.id).run();
-    return json({ page: r.page, player: true, hosted: { name: me.name, round: n, rounds, owner: me.via === 'owner' }, comments: c.map(out), ...await st() });
+    return json({ page: r.page, player: true, hosted: { name: me.name, round: n, rounds, owner: me.via === 'owner', ...(me.via === 'link' || me.via === 'owner' ? { join: p.join_key, share: shareLink(url.origin, slug, p.join_key) } : {}) }, comments: c.map(out), ...await st() });
   }
   if (!get && ['put', 'drop', 'send'].includes(what)) {
     const b = await body(req); if (!p.open) throw new Stop(403);

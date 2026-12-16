@@ -93,7 +93,7 @@ function makeClock() {
 
   const sdk = link => new Promise((done, failed) => {
     const script = document.createElement('script');
-    script.charset = 'utf-8'; script.src = clock && !link.sdk && link.env !== 'dev' ? 'https://assets.blings.io/sdk/blingsSDK_v4-31-4.js' /* the version the glass player was tested with */ : `https://assets.blings.io/scripts/${link.env === 'dev' ? 'msdkDev' : 'msdk4'}.js` + (link.sdk ? '?v=' + encodeURIComponent(link.sdk.replace(/\./g, '-')) : '');
+    script.charset = 'utf-8'; script.src = clock && link.env !== 'dev' ? `https://assets.blings.io/sdk/blingsSDK_v${encodeURIComponent((link.sdk || '4-31-4').replace(/\./g, '-'))}.js` /* 4-31-4: the version the glass player was tested with. Loaded directly, because the msdk4 loader never starts behind the review's stand-in player */ : `https://assets.blings.io/scripts/${link.env === 'dev' ? 'msdkDev' : 'msdk4'}.js` + (link.sdk ? '?v=' + encodeURIComponent(link.sdk.replace(/\./g, '-')) : '');
     script.onload = done; script.onerror = () => failed(Error('The Blings player could not be loaded.')); document.body.append(script);
   });
 
@@ -204,8 +204,24 @@ function makeClock() {
     if (start != null && pass < 3 && (loads.open || loads.fresh !== before)) { await loaded(); if (job === mine) runTo(t, start, pass + 1); return; }
     tell({ busy: false });
   }
+  /* "scrub" shows the frame under the pointer while the timeline is dragged: a plain jump, two frames to draw, and still again. Only the
+     newest place counts, so a fast drag never queues up. It is a preview: letting go sends "to", which winds up to the exact moment. */
+  let want = null, scrubbing = false;
+  async function scrub(t) {
+    want = Math.max(0, Math.min(+t || 0, length() - .1)); if (scrubbing) return; scrubbing = true; const mine = ++job, frame = () => new Promise(done => clock.raf(done));
+    player.hideCover?.();
+    while (want != null && job === mine) {
+      const at = want, begun = clock.real(); want = null; clock.pace(1); clock.go(true); tell({ busy: true });
+      try { Promise.resolve(player.seekTo(Math.round(at * player.animation.frameRate), true)).catch(() => {}); } catch {}
+      do await frame(); while (job === mine && Math.abs(time() - at) > .25 && clock.real() - begun < 400);
+      if (job === mine) await frame(); if (job === mine) { clock.stop(); tell({ busy: true }); }
+    }
+    scrubbing = false; if (want != null) scrub(want);
+  }
   function review(m) {
+    if (m.go !== 'scrub') want = null;
     if (holding) holding = false; if (cover && m.go !== 'freeze') cover = false;
+    if (m.go === 'scrub') return scrub(m.at);
     if (m.go === 'freeze') { job++; clock.stop(); tell({ busy: false }); }
     else if (m.go === 'play') { job++; const end = time() >= length() - .2; clock.pace(1); clock.go(); player.hideCover?.(); if (end) player.seekTo(0, true); else if (!player.playing) player.play?.(); tell({ busy: false }); }
     else if (m.go === 'on' && clock.stopped) return runTo(time() + m.by);

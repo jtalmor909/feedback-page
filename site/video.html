@@ -45,8 +45,8 @@ textarea{display:block;width:100%;border:1px solid var(--line);border-radius:12p
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="top"><div class="head"><h1 id="title" dir="auto">Loading…</h1><div class="state"><span id="save" role="status">Loading…</span><span id="sub" role="status"></span></div></div>
- <button id="help" aria-label="How does it work?" title="How does it work?">?</button><button id="export">Export JSON</button>
- <details id="more"><summary>Options</summary><div><select id="round" aria-label="Round" hidden></select><p id="me" dir="auto"></p><button id="review" hidden>Review everyone’s feedback</button><button id="mylink">Copy my private link</button><button id="leave">Sign out</button></div></details>
+ <button id="help" aria-label="How does it work?" title="How does it work?">?</button><button id="share" hidden>Copy link to share</button><button id="export">Export JSON</button>
+ <details id="more"><summary>Options</summary><div><select id="round" aria-label="Round" hidden></select><p id="me" dir="auto"></p><button id="review" hidden>Review everyone’s feedback</button><button id="mylink">Continue on another device</button><button id="leave">Sign out</button></div></details>
  <button id="send" class="main" disabled>Submit feedback</button></div>
 <main id="room">
  <aside id="data" aria-label="Video data"><h2 id="datahead">Video data</h2><p class="help" id="datahelp"></p><select id="persona" aria-label="Persona" hidden></select><details id="single" open><summary>Change single values</summary><form id="form"><div id="fields"></div><div id="apply" hidden><button class="main">Update the video</button><button type="button" id="undo">Undo</button></div></form></details></aside>
@@ -155,15 +155,18 @@ addEventListener('message',e=>{
   if(Array.isArray(m.holes)){/* the player's own buttons stay clickable under the comment layer */const n=v=>Math.max(0,Math.min(100,+v||0))+'%';$('pad').style.clipPath=m.holes.length?'polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,'+m.holes.slice(0,4).map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d],[a,b],[0,0]].map(([x,y])=>n(x)+' '+n(y)).join()).join()+')':''}
   if('time'in m){const was=frozen;T=+m.time||0;playing=!!m.playing;frozen=!!m.frozen;cover=!!m.cover;if(playing&&!frozen&&!winding&&!cover&&!started){started=true;select(null)}if('busy'in m){winding=m.busy;if(!winding)aimAt=null}if(frozen&&!winding&&wanted){const f=wanted;wanted=null;f()}show();if(was!==frozen)marks()}
 });
-const go=(g,x={})=>{if(!ready)return;if(g==='to'||g==='on'){winding=true;aimAt=x.at??T+x.by}else{winding=false;aimAt=null;wanted=null}tell({go:g,...x});show()};
+const go=(g,x={})=>{if(!ready)return;if(g==='to'||g==='on'||g==='scrub'){winding=true;aimAt=x.at??T+x.by}else{winding=false;aimAt=null;wanted=null}tell({go:g,...x});show()};
 function toggle(){if(!ready)return;if(frozen||winding||cover){blur();started=true;select(null);go('play')}else go('freeze')}
 $('toggle').onclick=toggle;$('back').onclick=()=>go('to',{at:Math.max(0,(aimAt??T)-.5),lead:.6});$('on').onclick=()=>frozen&&!winding?go('on',{by:.5}):go('to',{at:Math.min(total,(aimAt??T)+.5),lead:.6});
-let dragging=false;$('seek').oninput=()=>{dragging=true;$('clock').textContent=mmss(+$('seek').value)};$('seek').onchange=()=>{dragging=false;started=true;select(null);go('to',{at:+$('seek').value})};
+/* Dragging the timeline shows each frame live. Letting go winds up to that exact moment. */
+let dragging=false;const letGo=()=>{if(!dragging)return;dragging=false;go('to',{at:+$('seek').value})};
+$('seek').oninput=()=>{const t=+$('seek').value;if(!dragging){dragging=true;started=true;select(null)}$('seek').style.setProperty('--p',(total?t/total*100:0)+'%');$('clock').textContent=mmss(t)+' / '+mmss(total);go('scrub',{at:t})};
+$('seek').onchange=letGo;for(const e of['pointerup','pointercancel'])addEventListener(e,()=>setTimeout(letGo));/* no change event when it ends where it began */
 addEventListener('keydown',e=>{if(e.code!=='Space'||!$('tour').hidden||e.target.closest('input:not([type=range]),textarea,select,button,summary'))return;e.preventDefault();toggle()});
 const sceneAt=t=>scenes.filter(s=>s.start<=t+.01).at(-1);
 function show(){
   const calm=frozen&&!winding;document.body.classList.toggle('frozen',calm&&started);document.body.classList.toggle('winding',winding);document.body.classList.toggle('blind',!ready&&aimAt>0||ready&&winding&&!started);$('toggle').disabled=$('back').disabled=$('on').disabled=$('seek').disabled=!ready;$('toggle').textContent=!ready?'Loading…':frozen||winding||cover?'Play':'Pause to comment';
-  if(!ready)$('wait').hidden=!(aimAt>0);/* from the start, the player shows its own loader */if(ready){if(!winding){clearTimeout(late);late=0;$('wait').hidden=true}else if(!late){$('wait').hidden=started;late=setTimeout(()=>{$('wait').textContent='Going to the moment…';$('wait').hidden=!winding},900)}}
+  if(!ready)$('wait').hidden=!(aimAt>0);/* from the start, the player shows its own loader */if(ready){if(!winding||dragging){clearTimeout(late);late=0;$('wait').hidden=true}else if(!late){$('wait').hidden=started;late=setTimeout(()=>{$('wait').textContent='Going to the moment…';$('wait').hidden=!winding},900)}}
   if(!dragging){const t=aimAt??T;/* while it winds, show where it is going */$('seek').value=t;$('seek').style.setProperty('--p',(total?t/total*100:0)+'%');$('clock').textContent=ready?mmss(t)+' / '+mmss(total):''}$('seek').setAttribute('aria-valuetext',mmss(T));
   $('tip2').textContent=!ready||winding?'':cover||calm&&!started?'Press play, then pause anywhere to comment.':calm?'Everything is frozen. Click a spot, or drag to mark an area.':'Press Space or the button to freeze this moment.';
 }
@@ -212,11 +215,12 @@ $('send').onclick=async()=>{sending=true;bar();for(let i=0;i<60&&(busy||pending.
 $('export').onclick=()=>{const all=[...pins(),...[...C.values()].filter(c=>c.kind==='note'&&!c.removed)].filter(c=>c.text.trim());if(!all.length)return toast('No comments to export yet');
   const d={format:'feedback-video',formatVersion:1,title:page.title,project:page.video,exportedAt:new Date().toISOString(),comments:all.map(c=>({type:c.kind==='note'?'note':c.w!=null?'area':'pin',number:c.n??null,...(c.moment?{time:c.moment.t,scene:c.moment.scene??null,timeInScene:c.moment.into??null,persona:c.moment.persona,data:c.moment.data||{},position:{x:c.x,y:c.y,...(c.w!=null?{width:c.w,height:c.h}:{})}}:{}),text:c.text,status:{new:'not submitted',edited:'edited since submitted',sent:'submitted'}[state(c)]}))};
   const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})),download:'video-feedback-'+page.video.slice(0,8)+'.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),600000)};
-function account(h){hosted=h;$('me').textContent='Signed in as '+h.name;if(h.owner){$('review').hidden=false;$('mylink').hidden=$('leave').hidden=true}
+function account(h){hosted=h;if(h.join)history.replaceState(null,'',location.pathname+location.search+'#join='+h.join);/* so a copied address works for others */$('me').textContent='Signed in as '+h.name;$('share').hidden=!h.share;if(h.owner){$('review').hidden=false;$('mylink').hidden=$('leave').hidden=true}
   if(h.rounds.length>1){const s=$('round');s.hidden=false;s.replaceChildren(...[...h.rounds].reverse().map(r=>el('option',{value:r.n,textContent:'Round '+r.n+', '+new Date(r.created).toLocaleDateString([],{day:'numeric',month:'short'})})));s.value=h.round;s.onchange=async()=>{await flush();location.assign('../'+s.value+'/'+location.search)}}}
 $('review').onclick=async()=>{await flush();location.assign('../review/'+hosted.round+'/')};
+$('share').onclick=async()=>{try{await navigator.clipboard.writeText(hosted.share);toast('Link copied. Anyone with it can sign in and comment.')}catch{prompt('Copy this link:',hosted.share)}};
 $('mylink').onclick=async()=>{try{await navigator.clipboard.writeText((await api('../mylink',{})).link);toast('Copied. This link signs in as you, so keep it to yourself.')}catch{toast('Could not copy the link')}};
-$('leave').onclick=async()=>{await flush();if(pending.size)return toast('Some comments are not saved yet');try{await api('../leave',{});location.assign('../')}catch{toast('Could not sign out')}};
+$('leave').onclick=async()=>{await flush();if(pending.size)return toast('Some comments are not saved yet');try{await api('../leave',{});location.assign('../'+location.hash)}catch{toast('Could not sign out')}};
 document.addEventListener('pointerdown',e=>{if(!$('more').contains(e.target))$('more').open=false});
 
 /* ---------- the walkthrough: a drawn cursor does each step on the real page. What it draws is never saved ---------- */
