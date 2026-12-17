@@ -63,7 +63,7 @@ git -C ~/.claude/skills/feedback-page commit -m "What changed"
 git -C ~/.claude/skills/feedback-page push
 ```
 
-If files in `site/`, `player.html`, `page.html` or `glass/` changed, also update your own site:
+If files in `site/`, `player.html` or `page.html` changed, also update your own site:
 
 ```bash
 node ~/.claude/skills/feedback-page/site.mjs deploy

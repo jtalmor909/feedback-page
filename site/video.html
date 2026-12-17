@@ -137,10 +137,10 @@ $('persona').onchange=()=>{if($('persona').value==='x')return;who=+$('persona').
 $('single').hidden=false;$('form').onsubmit=e=>{e.preventDefault();edits=diff(merge(base,people[who]?.data),form);const v=$('data').scrollTop;fields();$('data').scrollTop=v;open(T)};$('undo').onclick=()=>fields();
 
 /* ---------- the video: a sandboxed frame whose clock can be stopped ---------- */
-let cover=false,aimAt=null,late,frame=null,ready=false,frozen=false,winding=false,T=0,total=0,scenes=[],playing=false,slow,wanted=null,started=false;
+let aimAt=null,late,frame=null,ready=false,frozen=false,winding=false,T=0,total=0,scenes=[],playing=false,slow,wanted=null,started=false;
 const tell=m=>frame?.contentWindow.postMessage(m,'*');
 function open(t=0,after){
-  clearTimeout(slow);frame?.remove();ready=false;aimAt=t;frozen=false;winding=true;wanted=after||null;T=t;$('fail').hidden=true;$('wait').hidden=false;$('wait').textContent='Loading the video…';cover=false;
+  clearTimeout(slow);frame?.remove();ready=false;aimAt=t;frozen=false;winding=true;wanted=after||null;T=t;$('fail').hidden=true;$('wait').hidden=false;$('wait').textContent='Loading the video…';
   const data=now(),u='https://tools.blings.io/demo/#/?'+link+'&data='+encodeURIComponent(JSON.stringify(data));
   frame=el('iframe',{title:'Video',src:'/player',referrerPolicy:'no-referrer',allow:'autoplay; fullscreen'});frame.setAttribute('sandbox','allow-scripts allow-popups');frame.first={url:u,at:t,review:1};$('stage').prepend(frame);
   slow=setTimeout(()=>{if(!ready)fail('The video is taking too long to load.')},45000);show();
@@ -152,11 +152,10 @@ addEventListener('message',e=>{
   if(m.ready){clearTimeout(slow);$('fail').hidden=true;ready=true;total=+m.total||1;scenes=(m.scenes||[]).filter(s=>typeof s.name==='string');$('stage').style.setProperty('--ratio',+m.ratio||.5625);$('center').style.setProperty('--ratio',+m.ratio||.5625);$('seek').max=total;ticks();draw()}
   if(m.error&&!ready)fail(String(m.error).slice(0,200));
   if(m.key==='space')toggle();
-  if(Array.isArray(m.holes)){/* the player's own buttons stay clickable under the comment layer */const n=v=>Math.max(0,Math.min(100,+v||0))+'%';$('pad').style.clipPath=m.holes.length?'polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,'+m.holes.slice(0,4).map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d],[a,b],[0,0]].map(([x,y])=>n(x)+' '+n(y)).join()).join()+')':''}
-  if('time'in m){const was=frozen;T=+m.time||0;playing=!!m.playing;frozen=!!m.frozen;cover=!!m.cover;if(playing&&!frozen&&!winding&&!cover&&!started){started=true;select(null)}if('busy'in m){winding=m.busy;if(!winding)aimAt=null}if(frozen&&!winding&&wanted){const f=wanted;wanted=null;f()}show();if(was!==frozen)marks()}
+  if('time'in m){const was=frozen;T=+m.time||0;playing=!!m.playing;frozen=!!m.frozen;if(playing&&!frozen&&!winding&&!started){started=true;select(null)}if('busy'in m){winding=m.busy;if(!winding)aimAt=null}if(frozen&&!winding&&wanted){const f=wanted;wanted=null;f()}show();if(was!==frozen)marks()}
 });
 const go=(g,x={})=>{if(!ready)return;if(g==='to'||g==='on'||g==='scrub'){winding=true;aimAt=x.at??T+x.by}else{winding=false;aimAt=null;wanted=null}tell({go:g,...x});show()};
-function toggle(){if(!ready)return;if(frozen||winding||cover){blur();started=true;select(null);go('play')}else go('freeze')}
+function toggle(){if(!ready)return;if(frozen||winding){blur();started=true;select(null);go('play')}else go('freeze')}
 $('toggle').onclick=toggle;$('back').onclick=()=>go('to',{at:Math.max(0,(aimAt??T)-.5),lead:.6});$('on').onclick=()=>frozen&&!winding?go('on',{by:.5}):go('to',{at:Math.min(total,(aimAt??T)+.5),lead:.6});
 /* Dragging the timeline shows each frame live. Letting go winds up to that exact moment. */
 let dragging=false;const letGo=()=>{if(!dragging)return;dragging=false;go('to',{at:+$('seek').value})};
@@ -165,10 +164,10 @@ $('seek').onchange=letGo;for(const e of['pointerup','pointercancel'])addEventLis
 addEventListener('keydown',e=>{if(e.code!=='Space'||!$('tour').hidden||e.target.closest('input:not([type=range]),textarea,select,button,summary'))return;e.preventDefault();toggle()});
 const sceneAt=t=>scenes.filter(s=>s.start<=t+.01).at(-1);
 function show(){
-  const calm=frozen&&!winding;document.body.classList.toggle('frozen',calm&&started);document.body.classList.toggle('winding',winding);document.body.classList.toggle('blind',!ready&&aimAt>0||ready&&winding&&!started);$('toggle').disabled=$('back').disabled=$('on').disabled=$('seek').disabled=!ready;$('toggle').textContent=!ready?'Loading…':frozen||winding||cover?'Play':'Pause to comment';
+  const calm=frozen&&!winding;document.body.classList.toggle('frozen',calm&&started);document.body.classList.toggle('winding',winding);document.body.classList.toggle('blind',!ready&&aimAt>0||ready&&winding&&!started);$('toggle').disabled=$('back').disabled=$('on').disabled=$('seek').disabled=!ready;$('toggle').textContent=!ready?'Loading…':frozen||winding?'Play':'Pause to comment';
   if(!ready)$('wait').hidden=!(aimAt>0);/* from the start, the player shows its own loader */if(ready){if(!winding||dragging){clearTimeout(late);late=0;$('wait').hidden=true}else if(!late){$('wait').hidden=started;late=setTimeout(()=>{$('wait').textContent='Going to the moment…';$('wait').hidden=!winding},900)}}
   if(!dragging){const t=aimAt??T;/* while it winds, show where it is going */$('seek').value=t;$('seek').style.setProperty('--p',(total?t/total*100:0)+'%');$('clock').textContent=ready?mmss(t)+' / '+mmss(total):''}$('seek').setAttribute('aria-valuetext',mmss(T));
-  $('tip2').textContent=!ready||winding?'':cover||calm&&!started?'Press play, then pause anywhere to comment.':calm?'Everything is frozen. Click a spot, or drag to mark an area.':'Press Space or the button to freeze this moment.';
+  $('tip2').textContent=!ready||winding?'':calm&&!started?'Press play, then pause anywhere to comment.':calm?'Everything is frozen. Click a spot, or drag to mark an area.':'Press Space or the button to freeze this moment.';
 }
 function ticks(){$('ticks').replaceChildren(...scenes.filter(s=>s.start>0).map(s=>{const e=el('i',{className:'tick',title:s.name});e.style.setProperty('--at',s.start/total);return e}))}
 
@@ -228,8 +227,8 @@ const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,mid=e=>{co
 const place=p=>{Object.assign(cur,p);$('cursor').style.transform=`translate(${cur.x}px,${cur.y}px)`};
 const inStage=(x,y)=>()=>{const r=$('stage').getBoundingClientRect(),b=Math.min(r.bottom,innerHeight);return{x:r.left+r.width*x,y:Math.max(r.top,0)+(b-Math.max(r.top,0))*y}};
 const STEPS=[
- {on:()=>$('toggle'),title:'Play the video',text:'It plays here exactly as your viewers see it. You can click inside it too.',async show(m){await m.move(()=>mid($('toggle')));await m.click();if(ready&&(frozen||cover)){started=true;go('play')}await m.wait(2600)}},
- {on:()=>$('toggle'),look:()=>$('stage'),title:'Pause anywhere',text:'Click the button or press Space. Everything freezes, even the moving parts that normally keep going.',async show(m){if(ready&&(frozen||cover)&&!still()){started=true;go('play');await m.wait(1200)}await m.move(()=>mid($('toggle')));await m.click();go('freeze');await m.wait(1500)}},
+ {on:()=>$('toggle'),title:'Play the video',text:'It plays here exactly as your viewers see it. You can click inside it too.',async show(m){await m.move(()=>mid($('toggle')));await m.click();if(ready&&frozen){started=true;go('play')}await m.wait(2600)}},
+ {on:()=>$('toggle'),look:()=>$('stage'),title:'Pause anywhere',text:'Click the button or press Space. Everything freezes, even the moving parts that normally keep going.',async show(m){if(ready&&frozen&&!still()){started=true;go('play');await m.wait(1200)}await m.move(()=>mid($('toggle')));await m.click();go('freeze');await m.wait(1500)}},
  {on:()=>$('stage'),title:'Click a spot or mark an area',text:'Click once for a spot. Press and drag to mark an area. Then type what should change.',async show(m){
    freeze();await m.move(inStage(.2,.3));await m.press();const a={...cur},d=m.add($('stage'),el('div',{className:'area'})),r=$('stage').getBoundingClientRect(),z=inStage(.8,.55)();
    const put=()=>Object.assign(d.style,{left:(a.x-r.left)/r.width*100+'%',top:(a.y-r.top)/r.height*100+'%',width:(cur.x-a.x)/r.width*100+'%',height:(cur.y-a.y)/r.height*100+'%'});await m.run(1300,p=>{const e=p*p*(3-2*p);place({x:a.x+(z.x-a.x)*e,y:a.y+(z.y-a.y)*e});put()});m.release();
@@ -239,7 +238,7 @@ const STEPS=[
  {on:()=>$('send'),title:'Submit when you finish',text:'Nobody else sees your comments until you click this. You can add more and submit again.',async show(m){await m.move(()=>mid($('send')));await m.click();await m.wait(600)}},
 ];
 const seenInput=()=>[...$('fields').querySelectorAll('input')].find(e=>e.getClientRects().length);
-const freeze=()=>{if(ready&&!frozen){started=true;if(cover)go('to',{at:1});else go('freeze')}};
+const freeze=()=>{if(ready&&!frozen){started=true;go('freeze')}};
 async function ghost(m,quick){const t=el('textarea',{rows:1,readOnly:true,tabIndex:-1}),l=m.row=m.add($('ol'),el('li',{className:'on'},el('span',{className:'pin',textContent:'1'}),el('div',{},el('button',{className:'when',tabIndex:-1},mmss(T)+' ',el('span',{textContent:label()+' · area'})),t)));l.scrollIntoView({block:'nearest'});m.look=l;aim();const s='Make this text bigger';if(quick)t.value=s;else await m.run(s.length*50,p=>t.value=s.slice(0,Math.round(p*s.length)))}
 let step=-1,movie=null;
 function film(){const undo=[],m={dead:false,undo:f=>undo.push(f),stop(){m.dead=true;while(undo.length)try{undo.pop()()}catch{}}};

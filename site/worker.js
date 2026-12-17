@@ -1,16 +1,13 @@
 // Hosted feedback pages. One Cloudflare Worker, a D1 database (DB) and a KV store for the images (IMAGES).
 // People see only their own comments. The owner sees a comment only after its writer submits it.
 import PAGE from '../page.html';
-import PLAYER_HTML from '../player.html';
-import GLASS from '../glass/blings-glass-player.js.txt';
+import PLAYER from '../player.html';
 import SIGNIN from './signin.html';
 import REVIEW from './review.html';
 import VIDEO from './video.html';
 import F1 from '../fonts/InstrumentSans-latin.woff2';
 import F2 from '../fonts/InstrumentSans-latinext.woff2';
 
-// The Blings glass player goes into the video frame as text, unchanged. The frame starts it on a clock that can be stopped.
-const PLAYER = PLAYER_HTML.replace('"__GLASS__"', () => JSON.stringify(GLASS).replaceAll('<', '\\u003c'));
 const FONTS = { 'InstrumentSans-latin.woff2': F1, 'InstrumentSans-latinext.woff2': F2 };
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif' };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, FILE = /^[a-f0-9]{20}\.(png|jpe?g|webp|gif|svg|avif)$/;

@@ -5,7 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "send_metrics": false,
-  "rules": [{ "type": "Text", "globs": ["**/*.html", "**/glass/*.txt"], "fallthrough": true }, { "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }],
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }, { "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }],
   "vars": { "OWNER_NAME": "__OWNER__", "ADMIN_HASH": "__HASH__" },
   "d1_databases": [{ "binding": "DB", "database_name": "__NAME__", "database_id": "__D1__" }],
   "kv_namespaces": [{ "binding": "IMAGES", "id": "__KV__" }]

@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Video</title>
-<style>html,body,#v{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}#v{position:relative;color:#fff}</style></head><body><div id="v"></div>
-<script>window.GLASS = "__GLASS__"; // the site puts the Blings glass player's code here, for video review</script>
+<style>html,body,#v{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}#v{position:relative}</style></head><body><div id="v"></div>
 <script>
 /* Plays one Blings demo link with the Blings Player SDK. Runs in a sandbox with its own origin, so nothing here can read
    the feedback page. It talks to that page only through messages: in {url, at, quiet} then {seek}; out {ready}, {time}, {error}.
@@ -31,8 +30,8 @@ function makeClock() {
   HTMLMediaElement.prototype.play = function () { if (stopped) { held.media.add(this); return Promise.resolve(); } if (silent) hush(this); return playMedia.call(this); };
   const Sound = window.AudioContext; if (Sound) window.AudioContext = window.webkitAudioContext = class extends Sound { constructor(...a) { super(...a); sounds.add(this); if (stopped || silent) this.suspend(); } };
   // Faster only while it winds to a moment. Web animations have a clock of their own, so they get the same pace.
-  const quick = new Map(), ours = a => a.effect?.target?.closest?.('.glass-ui,.hold-fx,.glass-orb,.loader-container'); // the controls never freeze
-  function hurry() { if (speed === 1 || stopped) return; for (const a of document.getAnimations()) if (!quick.has(a) && !ours(a)) { quick.set(a, a.playbackRate); a.playbackRate *= speed; } raf(hurry); }
+  const quick = new Map();
+  function hurry() { if (speed === 1 || stopped) return; for (const a of document.getAnimations()) if (!quick.has(a)) { quick.set(a, a.playbackRate); a.playbackRate *= speed; } raf(hurry); }
   function pace(x) {
     if (x === speed) return; time = now(); mark = real(); speed = x;
     for (const [a, rate] of quick) a.playbackRate = rate; quick.clear(); if (speed !== 1) hurry();
@@ -41,13 +40,13 @@ function makeClock() {
   // Animations and media that appear while the clock is stopped are caught on each real frame.
   function hold() {
     if (!stopped) return;
-    for (const a of document.getAnimations()) if (a.playState === 'running' && !ours(a)) { a.pause(); held.animations.add(a); }
+    for (const a of document.getAnimations()) if (a.playState === 'running') { a.pause(); held.animations.add(a); }
     for (const m of document.querySelectorAll('video,audio')) if (!m.paused) { m.pause(); held.media.add(m); }
     for (const s of document.querySelectorAll('svg')) if (!s.ownerSVGElement && !s.animationsPaused()) { s.pauseAnimations(); held.svg.add(s); }
     raf(hold);
   }
   return {
-    raf, later, cancel, every, real, pace, get stopped() { return stopped; },
+    raf, later, every, real, pace, get stopped() { return stopped; },
     stop() { if (stopped) return; pace(1); time = now(); stopped = true; for (const t of timers.values()) cancel(t.real); for (const c of sounds) if (c.state === 'running') c.suspend(); hold(); },
     // Without sound while it only winds to a moment.
     go(quiet) {
@@ -65,7 +64,7 @@ function makeClock() {
   const json = text => { try { return JSON.parse(text); } catch { return undefined; } };
   const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
   const merge = (a, b) => { const out = { ...a }; for (const k of Object.keys(b)) out[k] = object(a[k]) && object(b[k]) ? merge(a[k], b[k]) : b[k]; return out; };
-  let player, target, up = false, clock, cover = false, holding = false;
+  let player, target, up = false, clock;
 
   // The same options and the same data order as tools.blings.io/demo, so this plays what the link plays.
   function read(url) {
@@ -93,7 +92,7 @@ function makeClock() {
 
   const sdk = link => new Promise((done, failed) => {
     const script = document.createElement('script');
-    script.charset = 'utf-8'; script.src = clock && link.env !== 'dev' ? `https://assets.blings.io/sdk/blingsSDK_v${encodeURIComponent((link.sdk || '4-31-4').replace(/\./g, '-'))}.js` /* 4-31-4: the version the glass player was tested with. Loaded directly, because the msdk4 loader never starts behind the review's stand-in player */ : `https://assets.blings.io/scripts/${link.env === 'dev' ? 'msdkDev' : 'msdk4'}.js` + (link.sdk ? '?v=' + encodeURIComponent(link.sdk.replace(/\./g, '-')) : '');
+    script.src = `https://assets.blings.io/scripts/${link.env === 'dev' ? 'msdkDev' : 'msdk4'}.js` + (link.sdk ? '?v=' + encodeURIComponent(link.sdk.replace(/\./g, '-')) : '');
     script.onload = done; script.onerror = () => failed(Error('The Blings player could not be loaded.')); document.body.append(script);
   });
 
@@ -149,38 +148,7 @@ function makeClock() {
      It never trusts a jump: it watches where the video is, jumps again if it is elsewhere, and gives up after 6 seconds. */
   let job = 0;
   const time = () => player.animation.currentFrame / player.animation.frameRate, length = () => player.getTotalFrames() / player.animation.frameRate;
-  const tell = extra => say({ time: cover ? 0 : time(), frozen: clock.stopped && !holding, playing: !!player.playing, cover, ...extra });
-  /* The controls are the Blings glass player. It gets the real clock, so its buttons keep working while the video stands still, and a
-     stand-in for the SDK's player: there "pause" stops the clock, so JavaScript in the video stops too. */
-  function standIn(real) {
-    const act = {
-      togglePlayPause: () => review({ go: clock.stopped || !real.playing ? 'play' : 'freeze' }),
-      play: () => { if (cover) return real.play(); if (clock.stopped) { holding = false; clock.go(); } return real.playing ? undefined : real.play(); },
-      pauseMediaAndAnimation: async () => { if (!clock.stopped) { job++; holding = true; clock.stop(); } }, // holding a finger down, or dragging
-      seekTo: async (frame, play) => { if (cover) return real.seekTo(frame, play); if (clock.stopped && !holding) return review({ go: 'to', at: frame / real.animation.frameRate }); job++; holding = false; clock.pace(1); clock.go(); return real.seekTo(frame, true); },
-      replay: () => { job++; holding = false; clock.pace(1); clock.go(); return real.replay(); },
-    };
-    return new Proxy(real, {
-      get(p, k) {
-        if (up && Object.hasOwn(act, k)) return act[k];
-        if (up && k === 'playing') return !!p.playing && !clock.stopped; if (up && k === 'pausedByUser') return clock.stopped ? !holding : !!p.pausedByUser; if (up && !cover && k === 'isFirstPlay') return false;
-        const v = p[k]; return typeof v === 'function' ? v.bind(p) : v;
-      },
-      set(p, k, v) { p[k] = v; return true; },
-    });
-  }
-  async function glass(link, data) {
-    const create = BlingsPlayer.create.bind(BlingsPlayer), maker = { create: async o => { player = await create(o); if (!player?.animation) throw Error('The Blings player did not start.'); return standIn(player); } };
-    Object.defineProperty(window, 'BlingsPlayer', { configurable: true, writable: true, value: maker });
-    new Function('requestAnimationFrame', 'setTimeout', 'clearTimeout', 'performance', window.GLASS)(clock.raf, clock.later, clock.cancel, { now: clock.real });
-    const box = document.getElementById('v'); box.style.cssText = 'width:100vw;height:100dvh'; // its own full-screen size
-    await BlingsGlass.create({
-      container: box, project: projectOf(link), data, ...(link.scenes.length && { scenes: link.scenes }), settings: { avoidErrorTracking: true, autoplay: false, ...link.settings, storiesMode: undefined },
-      mode: link.settings.storiesMode === false ? 'timeline' : 'story', hint: false, // ?sm=false in a link gives the bar with a timeline
-    });
-  }
-  // The page lays its comment layer over a frozen video. These places stay open, so the player's buttons can be clicked.
-  const holes = () => [...document.querySelectorAll('.story-ui .row, .glass-ui .bar')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), x = innerWidth / 100, y = innerHeight / 100; return [r.left / x, r.top / y, r.right / x, r.bottom / y]; });
+  const tell = extra => say({ time: time(), frozen: clock.stopped, playing: !!player.playing, ...extra });
   async function runTo(t, from, pass = 1) {
     const start = from, before = loads.fresh, mine = ++job, frame = () => new Promise(done => clock.raf(done)), rest = ms => new Promise(done => clock.later(done, ms)), one = 1 / player.animation.frameRate, begun = clock.real();
     const jump = s => { try { Promise.resolve(player.seekTo(Math.min(Math.round(s * player.animation.frameRate), player.getTotalFrames() - 2), true)).catch(() => {}); } catch {} };
@@ -220,7 +188,6 @@ function makeClock() {
   }
   function review(m) {
     if (m.go !== 'scrub') want = null;
-    if (holding) holding = false; if (cover && m.go !== 'freeze') cover = false;
     if (m.go === 'scrub') return scrub(m.at);
     if (m.go === 'freeze') { job++; clock.stop(); tell({ busy: false }); }
     else if (m.go === 'play') { job++; const end = time() >= length() - .2; clock.pace(1); clock.go(); player.hideCover?.(); if (end) player.seekTo(0, true); else if (!player.playing) player.play?.(); tell({ busy: false }); }
@@ -228,16 +195,18 @@ function makeClock() {
     else if (m.go === 'to' || m.go === 'on') { const t = +m.at || 0, scene = scenes().filter(s => s.start <= t + .01).at(-1); return runTo(t, Math.max(0, scene?.start || 0, t - (m.lead ?? 4))); }
   }
 
-  const projectOf = link => ({ id: link.id, ...(link.ids.length && { dataId: link.ids }), ...(link.version && { version: link.version }), ...(link.env && { env: link.env }) });
   async function start({ url, at, quiet, review: reviewing }) {
-    if (reviewing) { watchLoads(); clock = makeClock(); if (at > 0) clock.go(true); }
+    if (reviewing) {
+      watchLoads(); clock = makeClock(); clock.go(true);
+      // The review page has its own timeline, and the player's bar would cover the bottom of the picture.
+      document.head.insertAdjacentHTML('beforeend', '<style>.__blings__ctrl-container.__blings__with-timeline{display:none!important}</style>');
+    }
     if (quiet) hush();
     target = at;
     const link = read(url);
     const [data] = await Promise.all([viewerData(link), sdk(link)]);
-    if (clock) return startReview(link, data, at);
     player = await BlingsPlayer.create({
-      project: projectOf(link),
+      project: { id: link.id, ...(link.ids.length && { dataId: link.ids }), ...(link.version && { version: link.version }), ...(link.env && { env: link.env }) },
       settings: { container: document.getElementById('v'), cinematic: true, avoidErrorTracking: true, ...link.settings },
       ...(link.scenes.length && { scenes: link.scenes }), data,
       rest: { analyticsConfig: { disable: true } }, // a review is not a customer view
@@ -246,27 +215,19 @@ function makeClock() {
     // While it sets up its cover the player jumps back to the start, so wait until that is over before the first jump.
     await new Promise(done => {
       player.EE.on('onCoverClickable', () => setTimeout(done, 60)); setTimeout(done, 6000);
+      // Where the browser lets it start by itself there is no cover to wait for.
+      if (clock) { let n = 0, was = 0; const wait = clock.every(() => { const f = player.animation.currentFrame; n = player.playing && f > was ? n + 1 : 0; was = f; if (n > 4) { clearTimeout(wait); done(); } }, 50); }
     });
     up = true;
+    if (clock) {
+      const size = player.animationData; // the shape the scenes were made in; player.ratio is always wide
+      say({ ready: 1, ratio: size?.w > 0 && size.h > 0 ? size.w / size.h : player.ratio, total: length(), rate: player.animation.frameRate, scenes: scenes() });
+      addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest?.('input,textarea,select,[contenteditable]')) { e.preventDefault(); e.stopImmediatePropagation(); say({ key: 'space' }); } }, true);
+      clock.every(tell, 100); return review({ go: 'to', at: +at || 0 });
+    }
     say({ ready: 1, ratio: player.ratio, total: player.getTotalFrames() / player.animation.frameRate });
     await seek(target);
     setInterval(() => say({ time: player.animation.currentFrame / player.animation.frameRate, playing: !!player.playing }), 250);
-  }
-
-  async function startReview(link, data, at) {
-    const waiting = glass(link, data); let set = false;
-    waiting.then(() => player.EE.on('onCoverClickable', () => { set = true; }));
-    await waiting;
-    // Its cover is ready a moment later. Where the browser lets a video start by itself there is none.
-    const begun = clock.real(); while (!set && !document.querySelector('.loader-container')?.onclick && !player.playing && clock.real() - begun < 40000) await new Promise(done => wait(done, 50));
-    await new Promise(done => wait(done, 80));
-    cover = !(at > 0) && !player.playing; up = true;
-    const size = player.animationData; // the shape the scenes were made in; player.ratio is always wide
-    say({ ready: 1, ratio: size?.w > 0 && size.h > 0 ? size.w / size.h : player.ratio, total: length(), rate: player.animation.frameRate, scenes: scenes() });
-    addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest?.('input,textarea,select,[contenteditable]')) { e.preventDefault(); e.stopImmediatePropagation(); say({ key: 'space' }); } }, true);
-    let spots = '';
-    clock.every(() => { if (cover && player.playing) cover = false; tell(); const now = holes(); if (String(now) !== spots) { spots = String(now); say({ holes: now }); } }, 100);
-    if (at > 0) return review({ go: 'to', at }); tell({ busy: false });
   }
 
   let started = false;
