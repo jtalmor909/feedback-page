@@ -133,23 +133,27 @@ function fields(){
     where.append(l)};
   for(const[k,s]of Object.entries(schema))add(box,k,s||{},[k]);$('apply').hidden=true;$('single').hidden=!box.children.length;
 }
-$('persona').onchange=()=>{if($('persona').value==='x')return;who=+$('persona').value;edits={};custom='';fields();open(T)};
-$('single').hidden=false;$('form').onsubmit=e=>{e.preventDefault();edits=diff(merge(base,people[who]?.data),form);const v=$('data').scrollTop;fields();$('data').scrollTop=v;open(T)};$('undo').onclick=()=>fields();
+$('persona').onchange=()=>{if($('persona').value==='x')return;who=+$('persona').value;edits={};custom='';fields();open(path.length>1?0:T)};/* other data can lead to other scenes */
+$('single').hidden=false;$('form').onsubmit=e=>{e.preventDefault();edits=diff(merge(base,people[who]?.data),form);const v=$('data').scrollTop;fields();$('data').scrollTop=v;open(path.length>1?0:T)};$('undo').onclick=()=>fields();
 
 /* ---------- the video: a sandboxed frame whose clock can be stopped ---------- */
-let aimAt=null,late,frame=null,ready=false,frozen=false,winding=false,T=0,total=0,scenes=[],playing=false,slow,wanted=null,started=false;
+let aimAt=null,late,frame=null,ready=false,frozen=false,winding=false,T=0,total=0,scenes=[],playing=false,slow,wanted=null,started=false,path=[];
 const tell=m=>frame?.contentWindow.postMessage(m,'*');
-function open(t=0,after){
-  clearTimeout(slow);frame?.remove();ready=false;aimAt=t;frozen=false;winding=true;wanted=after||null;T=t;$('fail').hidden=true;$('wait').hidden=false;$('wait').textContent='Loading the video…';
+/* A video with choices swaps its scenes after a tap, and time starts again from 0. A moment after a tap keeps its path: the scenes before each tap. */
+const there=c=>c.moment.path?same(c.moment.path,path):path.length<2;
+function open(t=0,after,to){
+  clearTimeout(slow);frame?.remove();ready=false;path=[];aimAt=t;frozen=false;winding=true;wanted=after||null;T=t;$('fail').hidden=true;$('wait').hidden=false;$('wait').textContent='Loading the video…';
   const data=now(),u='https://tools.blings.io/demo/#/?'+link+'&data='+encodeURIComponent(JSON.stringify(data));
-  frame=el('iframe',{title:'Video',src:'/player',referrerPolicy:'no-referrer',allow:'autoplay; fullscreen'});frame.setAttribute('sandbox','allow-scripts allow-popups');frame.first={url:u,at:t,review:1};$('stage').prepend(frame);
+  frame=el('iframe',{title:'Video',src:'/player',referrerPolicy:'no-referrer',allow:'autoplay; fullscreen'});frame.setAttribute('sandbox','allow-scripts allow-popups');frame.first={url:u,at:t,review:1,path:to};$('stage').prepend(frame);
   slow=setTimeout(()=>{if(!ready)fail('The video is taking too long to load.')},45000);show();
 }
-const fail=t=>{clearTimeout(slow);winding=false;$('wait').hidden=true;$('fail').hidden=false;$('fail').firstElementChild.textContent=t};$('fail').querySelector('button').onclick=()=>open(T);
+const fail=t=>{clearTimeout(slow);winding=false;$('wait').hidden=true;$('fail').hidden=false;$('fail').firstElementChild.textContent=t};$('fail').querySelector('button').onclick=()=>open(T,null,frame?.first.path);
 addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow||!e.data?.feedbackPlayer)return;const m=e.data;
   if(m.hello)tell(frame.first);
-  if(m.ready){clearTimeout(slow);$('fail').hidden=true;ready=true;total=+m.total||1;scenes=(m.scenes||[]).filter(s=>typeof s.name==='string');$('stage').style.setProperty('--ratio',+m.ratio||.5625);$('center').style.setProperty('--ratio',+m.ratio||.5625);$('seek').max=total;ticks();draw()}
+  if(m.ready){clearTimeout(slow);$('fail').hidden=true;ready=true;$('stage').style.setProperty('--ratio',+m.ratio||.5625);$('center').style.setProperty('--ratio',+m.ratio||.5625)}
+  if(m.scenes){total=+m.total||1;scenes=m.scenes.filter(s=>typeof s.name==='string');path=Array.isArray(m.path)?m.path:[];$('seek').max=total;ticks();draw()}
+  if(m.lost){wanted=null;toast('That screen is not in the video any more')}
   if(m.error&&!ready)fail(String(m.error).slice(0,200));
   if(m.key==='space')toggle();
   if('time'in m){const was=frozen;T=+m.time||0;playing=!!m.playing;frozen=!!m.frozen;if(playing&&!frozen&&!winding&&!started){started=true;select(null)}if('busy'in m){winding=m.busy;if(!winding)aimAt=null}if(frozen&&!winding&&wanted){const f=wanted;wanted=null;f()}show();if(was!==frozen)marks()}
@@ -172,18 +176,19 @@ function show(){
 function ticks(){$('ticks').replaceChildren(...scenes.filter(s=>s.start>0).map(s=>{const e=el('i',{className:'tick',title:s.name});e.style.setProperty('--at',s.start/total);return e}))}
 
 /* ---------- comments ---------- */
-const pins=()=>[...C.values()].filter(c=>c.kind==='pin'&&!c.removed).sort((a,b)=>a.moment.t-b.moment.t),num=c=>c.n??Math.max(0,...[...C.values()].map(x=>x.n||0))+1;
-const here=c=>Math.abs(c.moment.t-T)<.12&&same(c.moment.data,now());
+const pins=()=>[...C.values()].filter(c=>c.kind==='pin'&&!c.removed).sort((a,b)=>(a.moment.path?.length||1)-(b.moment.path?.length||1)||a.moment.t-b.moment.t),num=c=>c.n??Math.max(0,...[...C.values()].map(x=>x.n||0))+1;
+const here=c=>Math.abs(c.moment.t-T)<.12&&there(c)&&same(c.moment.data,now());
 function marks(){
   $('pad').querySelectorAll('.pin,.area').forEach(e=>e.remove());if(frozen)for(const c of pins())if(here(c))mark($('pad'),c);
-  $('marks').replaceChildren(...(total?pins():[]).map(c=>{const b=el('button',{className:'mark',textContent:num(c),title:mmss(c.moment.t)});b.setAttribute('aria-label','Go to comment '+num(c));b.style.setProperty('--at',Math.min(1,c.moment.t/total));b.onclick=()=>visit(c);return b}));
+  $('marks').replaceChildren(...(total?pins().filter(there):[]).map(c=>{const b=el('button',{className:'mark',textContent:num(c),title:mmss(c.moment.t)});b.setAttribute('aria-label','Go to comment '+num(c));b.style.setProperty('--at',Math.min(1,c.moment.t/total));b.onclick=()=>visit(c);return b}));
 }
 function mark(where,c){if(c.w!=null){const a=el('div',{className:'area'+(c.id===sel?' on':'')});Object.assign(a.style,{left:c.x+'%',top:c.y+'%',width:c.w+'%',height:c.h+'%'});where.append(a)}const b=el('button',{className:'pin'+(c.id===sel?' on':''),textContent:num(c)});b.setAttribute('aria-label','Comment '+num(c));b.style.left=c.x+'%';b.style.top=c.y+'%';b.onpointerdown=e=>e.stopPropagation();b.onclick=()=>{select(c);$('ol').querySelector(`[data-id="${c.id}"] textarea`)?.focus()};where.append(b)}
 function select(c){sel=c?.id||null;$('ol').querySelectorAll('li').forEach(l=>l.classList.toggle('on',l.dataset.id===sel));marks()}
 // Back to the moment of a comment, with the data it was made on.
 function visit(c){
   started=true;select(c);$('seek').focus({preventScroll:true});/* so Space plays */const back=()=>{select(c)};
-  if(!same(c.moment.data,now())){const i=people.findIndex(p=>same(diff(base,merge(base,p.data)),c.moment.data));edits={};custom='';if(i>=0)who=i;else{custom=(c.moment.persona||'Data').replace(/ \(edited\)$/,'');who=0;edits=c.moment.data||{}}fields();open(Math.max(.02,c.moment.t),back)}
+  if(!same(c.moment.data,now())){const i=people.findIndex(p=>same(diff(base,merge(base,p.data)),c.moment.data));edits={};custom='';if(i>=0)who=i;else{custom=(c.moment.persona||'Data').replace(/ \(edited\)$/,'');who=0;edits=c.moment.data||{}}fields();open(Math.max(.02,c.moment.t),back,c.moment.path)}
+  else if(!there(c)){const p=c.moment.path;if(ready&&p&&p.length>path.length&&same(p.slice(0,path.length),path)){wanted=back;go('to',{at:c.moment.t,path:p})}else open(Math.max(.02,c.moment.t),back,p)}
   else if(frozen&&!winding&&Math.abs(T-c.moment.t)<.04)back();else{wanted=back;go('to',{at:c.moment.t})}
 }
 function draw(){
@@ -200,7 +205,7 @@ function drop(c){if(c.removed)return;c.removed=true;c.text='';if(c.n==null&&!pen
 $('note').oninput=()=>{const id='note-'+ITEM;let c=C.get(id);if(!c)C.set(id,c={id,item:ITEM,kind:'note',text:'',sent:null});c.removed=false;c.text=$('note').value;$('notestate').textContent=LABEL[state(c)];queue(c)};$('note').onblur=()=>{const c=C.get('note-'+ITEM);if(c&&!c.removed&&!c.text.trim())drop(c)};
 function add(x,y,w,h){
   if(!isOpen)return toast('Feedback is closed');const data=now();if(JSON.stringify(data).length>8000)return toast('The data is too long to keep with a comment');
-  const s=sceneAt(T),r=v=>Math.round(v*100)/100,c={id:'c'+[...crypto.getRandomValues(new Uint8Array(9))].map(b=>b.toString(16).padStart(2,'0')).join(''),item:ITEM,kind:'pin',img:0,x:r(x),y:r(y),...(w!=null?{w:r(w),h:r(h)}:{}),text:'',sent:null,moment:{t:Math.round(T*1000)/1000,persona:label().slice(0,200),...(s?{scene:s.name.slice(0,200),into:Math.max(0,Math.round((T-s.start)*1000)/1000)}:{}),...(Object.keys(data).length?{data}:{})}};
+  const s=sceneAt(T),r=v=>Math.round(v*100)/100,c={id:'c'+[...crypto.getRandomValues(new Uint8Array(9))].map(b=>b.toString(16).padStart(2,'0')).join(''),item:ITEM,kind:'pin',img:0,x:r(x),y:r(y),...(w!=null?{w:r(w),h:r(h)}:{}),text:'',sent:null,moment:{t:Math.round(T*1000)/1000,persona:label().slice(0,200),...(s?{scene:s.name.slice(0,200),into:Math.max(0,Math.round((T-s.start)*1000)/1000)}:{}),...(path.length>1?{path}:{}),...(Object.keys(data).length?{data}:{})}};
   for(const o of pins())if(!o.text.trim())drop(o);C.set(c.id,c);sel=c.id;draw();const t=$('ol').querySelector(`[data-id="${c.id}"] textarea`);t.focus({preventScroll:innerWidth>700});t.scrollIntoView({block:'nearest'});
 }
 {let a=null,d=null;const p=$('pad'),pos=e=>{const r=p.getBoundingClientRect(),k=(v,m)=>Math.max(0,Math.min(100,v/m*100));return{x:k(e.clientX-r.left,r.width),y:k(e.clientY-r.top,r.height)}},rect=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)});

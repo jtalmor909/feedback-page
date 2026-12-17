@@ -41,7 +41,7 @@ The video plays in the Blings SDK's own player, as on the demo link. Put no othe
 3. Pull, group, review and decide exactly as above, with the slug `v-<project id>`. `S pull` prints each comment's time, scene and data; look at that moment before changing anything.
 4. After the video was changed in Blings, run `S video <project id> --new-round`. Blings serves only the live version, so old rounds keep their comments but play the new video.
 
-Limits: after a click that takes an interactive video to another branch, a comment's time can point to a different place when it is opened again; the scene name tells which. JavaScript that uses random values can look different when a moment is opened again. `S new-link` on any video page changes the link of all video pages.
+In a video with choices, time starts again from 0 after a tap that swaps the scenes. Each comment therefore also keeps its path (the scenes before each tap), and opening it walks that path again; the review page shows one timeline per part. Limits: a tap that only changes something inside a scene (a script, no scene swap) is not replayed, and a path that no longer exists in the video says so. JavaScript that uses random values can look different when a moment is opened again. `S new-link` on any video page changes the link of all video pages.
 
 Other commands: `S list`, `S unlink <slug>`, `S close <slug>` and `S open <slug>` (stop or allow new feedback), `S new-link <slug>` (the old link lets nobody new in), `S block <slug> <person id>`, `S deploy` (after the site's own files change). `S remove <slug> --confirm <slug>` deletes the page and everyone's feedback for good: only after the user said yes to exactly that.
 

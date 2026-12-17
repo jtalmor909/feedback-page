@@ -4,7 +4,8 @@
 <script>
 /* Plays one Blings demo link with the Blings Player SDK. Runs in a sandbox with its own origin, so nothing here can read
    the feedback page. It talks to that page only through messages: in {url, at, quiet} then {seek}; out {ready}, {time}, {error}.
-   Video review adds {review: 1} to the first message. The video then runs on a clock that can be stopped, and takes {go: 'play' | 'freeze' | 'to' | 'on'}. */
+   Video review adds {review: 1} to the first message. The video then runs on a clock that can be stopped, and takes {go: 'play' | 'freeze' | 'to' | 'on'}.
+   {scenes, total, path} come with {ready} and again whenever a choice swaps the scenes. */
 
 /* A clock under the whole video. While it is stopped nothing that moves by time can move: the player, custom JavaScript (timers, frames,
    Date, performance), CSS and web animations, SVG animations, video and sound. Must start before any other script in the frame. */
@@ -107,7 +108,7 @@ function makeClock() {
   }
   function scenes() {
     const marks = (player.animationData?.markers || []).filter(m => m.videoPartName).map(m => ({ name: m.videoPartName, start: m.tm / player.animation.frameRate }));
-    return marks.length ? marks : (player.sceneTracker?.scenes || []).map(s => ({ name: s.cm, start: s.tm / player.animation.frameRate }));
+    return (marks.length ? marks : (player.sceneTracker?.scenes || []).map(s => ({ name: s.cm, start: s.tm / player.animation.frameRate }))).sort((a, b) => a.start - b.start); // the player lists them in no order
   }
   async function seek(at) {
     target = at; if (!up) return;
@@ -172,6 +173,43 @@ function makeClock() {
     if (start != null && pass < 3 && (loads.open || loads.fresh !== before)) { await loaded(); if (job === mine) runTo(t, start, pass + 1); return; }
     tell({ busy: false });
   }
+  /* A video with choices swaps its scenes after a tap, and its time starts again from 0. So a moment also needs its path: the list of scenes
+     before each tap, up to now. Walking a path starts the same button actions the viewer started, in the same player, because scripts in
+     an early scene may change how later scenes look. */
+  let path = [];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), lineup = () => scenes().map(s => s.name);
+  const facts = () => ({ total: length(), scenes: scenes(), path });
+  function follow() { // notes a swap; a place seen before ends the detour
+    const now = lineup(); if (!now.length || same(now, path.at(-1))) return false;
+    const back = path.findIndex(p => same(p, now)); path = back >= 0 ? path.slice(0, back + 1) : [...path, now].slice(-30); return true;
+  }
+  function leads(to) { // the buttons in these scenes that lead to those scenes
+    const lines = player.lineupManager, names = new Set(lineup()), out = [];
+    const goes = v => { try { v = typeof v === 'string' ? json(v) ?? v : v; return typeof v === 'string' ? [v] : (v.nodeId ? lines.convertNodeReferenceToScenes(v, player.videoData) : v.lineup ? lines.convertLineupEntryPointReferenceToScenes(v, player.videoData) : [v]).map(x => x.id || x); } catch { return []; } };
+    for (const part of player.videoParts || []) if (names.has(part.name)) for (const m of part.modsArr || part.mods || []) {
+      const d = object(m.dataStr ? json(m.dataStr) : m.data || m); if (d?.type === 'interactiveConcat' && Array.isArray(d.value) && same(d.value.flatMap(goes), to)) out.push(d);
+    }
+    return [...(player.modifiers?.interactives || []), ...(player.interactives || [])].flatMap(a => a.type !== 'interactiveConcat' ? [] : out.filter(d => d.layerName === a.selector?.layerName && typeof a.actions?.[d.event || 'onclick'] === 'function').map(d => a.actions[d.event || 'onclick']));
+  }
+  async function walk(to) {
+    const mine = ++job; clock.pace(1); clock.go(true); tell({ busy: true });
+    for (const next of to.slice(path.length)) {
+      const act = leads(next)[0]; if (!act) return false;
+      await Promise.race([act(new Event('click'), undefined, player), new Promise(done => wait(done, 8000))]); if (job !== mine) return null;
+      if (!same(lineup(), next)) return false;
+      follow(); player.hideCover?.(); await new Promise(done => wait(done, 150)); if (job !== mine) return null;
+    }
+    return true;
+  }
+  async function reach(m) {
+    const to = Array.isArray(m.path) && m.path.length ? m.path : null;
+    if (to && !same(to, path)) {
+      const ok = same(to.slice(0, path.length), path) && await walk(to); if (ok === null) return;
+      say(facts()); if (!ok) { clock.stop(); return tell({ busy: false, lost: 1 }); }
+    }
+    const t = +m.at || 0, scene = scenes().filter(s => s.start <= t + .01).at(-1);
+    return runTo(t, Math.max(0, scene?.start || 0, t - (m.lead ?? 4)));
+  }
   /* "scrub" shows the frame under the pointer while the timeline is dragged: a plain jump, two frames to draw, and still again. Only the
      newest place counts, so a fast drag never queues up. It is a preview: letting go sends "to", which winds up to the exact moment. */
   let want = null, scrubbing = false;
@@ -192,10 +230,10 @@ function makeClock() {
     if (m.go === 'freeze') { job++; clock.stop(); tell({ busy: false }); }
     else if (m.go === 'play') { job++; const end = time() >= length() - .2; clock.pace(1); clock.go(); player.hideCover?.(); if (end) player.seekTo(0, true); else if (!player.playing) player.play?.(); tell({ busy: false }); }
     else if (m.go === 'on' && clock.stopped) return runTo(time() + m.by);
-    else if (m.go === 'to' || m.go === 'on') { const t = +m.at || 0, scene = scenes().filter(s => s.start <= t + .01).at(-1); return runTo(t, Math.max(0, scene?.start || 0, t - (m.lead ?? 4))); }
+    else if (m.go === 'to' || m.go === 'on') return reach(m);
   }
 
-  async function start({ url, at, quiet, review: reviewing }) {
+  async function start({ url, at, quiet, review: reviewing, path: to }) {
     if (reviewing) {
       watchLoads(); clock = makeClock(); clock.go(true);
       // The review page has its own timeline, and the player's bar would cover the bottom of the picture.
@@ -221,9 +259,9 @@ function makeClock() {
     up = true;
     if (clock) {
       const size = player.animationData; // the shape the scenes were made in; player.ratio is always wide
-      say({ ready: 1, ratio: size?.w > 0 && size.h > 0 ? size.w / size.h : player.ratio, total: length(), rate: player.animation.frameRate, scenes: scenes() });
+      follow(); say({ ready: 1, ratio: size?.w > 0 && size.h > 0 ? size.w / size.h : player.ratio, rate: player.animation.frameRate, ...facts() });
       addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest?.('input,textarea,select,[contenteditable]')) { e.preventDefault(); e.stopImmediatePropagation(); say({ key: 'space' }); } }, true);
-      clock.every(tell, 100); return review({ go: 'to', at: +at || 0 });
+      clock.every(() => { if (follow()) say(facts()); tell(); }, 100); return review({ go: 'to', at: +at || 0, path: to });
     }
     say({ ready: 1, ratio: player.ratio, total: player.getTotalFrames() / player.animation.frameRate });
     await seek(target);

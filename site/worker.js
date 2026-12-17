@@ -82,7 +82,9 @@ async function addVideo(env, slug, query = '', next, personas) {
 function momentOf(m) {
   const t = (v, n) => v === undefined || typeof v === 'string' && v.length <= n, s = v => v === undefined || typeof v === 'number' && v >= 0 && v < 36000;
   if (!m || typeof m !== 'object' || typeof m.t !== 'number' || !s(m.t) || !s(m.into) || !t(m.scene, 200) || !t(m.persona, 220) || m.data !== undefined && (!m.data || typeof m.data !== 'object' || Array.isArray(m.data))) throw new Stop(400);
-  const text = JSON.stringify({ t: m.t, scene: m.scene, into: m.into, persona: m.persona, data: m.data }); if (text.length > 12000) throw new Stop(413); return text;
+  // The scenes before each tap, in a video with choices. Its time starts again after a tap.
+  if (m.path !== undefined && !(Array.isArray(m.path) && m.path.length <= 30 && m.path.every(l => Array.isArray(l) && l.length && l.length <= 60 && l.every(n => typeof n === 'string' && n.length <= 200)))) throw new Stop(400);
+  const text = JSON.stringify({ t: m.t, scene: m.scene, into: m.into, persona: m.persona, path: m.path, data: m.data }); if (text.length > 12000) throw new Stop(413); return text;
 }
 const out = c => ({ id: c.id, item: c.item, kind: c.kind, text: c.text, sent: c.sent, ...(c.kind === 'pin' ? { n: c.num, img: c.img, x: c.x, y: c.y, ...(c.w != null ? { w: c.w, h: c.h } : {}) } : {}), ...(c.moment ? { moment: JSON.parse(c.moment) } : {}), ...(c.removed ? { removed: true } : {}) });
 const bump = (env, k) => env.DB.prepare('INSERT INTO subs (slug, n, person, rev) VALUES (?,?,?,1) ON CONFLICT (slug, n, person) DO UPDATE SET rev=rev+1 RETURNING rev').bind(...k);
