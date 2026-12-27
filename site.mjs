@@ -12,7 +12,7 @@ const HOME = process.env.FEEDBACK_SITE_HOME || path.join(os.homedir(), '.claude'
 const PAGES = path.join(process.env.FEEDBACK_HOME || path.join(os.homedir(), '.claude', 'feedback-pages'), process.env.CLAUDE_CODE_SESSION_ID || '-', 'pages');
 const die = m => { console.error('feedback site: ' + m); process.exit(1); };
 const argv = process.argv.slice(2), opt = {}, args = [];
-for (let i = 0; i < argv.length; i++) { const m = argv[i].match(/^--([a-z-]+)$/); if (!m) args.push(argv[i]); else if (['replace', 'new-round', 'frames', 'walk'].includes(m[1])) opt[m[1]] = true; else opt[m[1]] = argv[++i] ?? die(`--${m[1]} needs a value`); }
+for (let i = 0; i < argv.length; i++) { const m = argv[i].match(/^--([a-z-]+)$/); if (!m) args.push(argv[i]); else if (['replace', 'new-round', 'frames', 'walk', 'list'].includes(m[1])) opt[m[1]] = true; else opt[m[1]] = argv[++i] ?? die(`--${m[1]} needs a value`); }
 const load = () => { try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
 const save = c => { fs.mkdirSync(HOME, { recursive: true, mode: 0o700 }); fs.writeFileSync(CONFIG, JSON.stringify(c, null, 1), { mode: 0o600 }); };
 const conf = () => load()?.url ? load() : die('the site is not set up yet. Run: setup --owner "Name"');
@@ -110,7 +110,7 @@ async function wait() {
     for (const p of pages || []) {
       const o = s[p.slug] || { last: '', sent: '' }; if ((p.last || '') <= o.last && (p.sent || '') <= o.sent) continue; news = true; args[1] = p.slug;
       if ((p.sent || '') > o.sent) { opt.round = p.round; opt.before = o.sent; console.log('THE OWNER PRESSED "SEND TO CLAUDE". Do what is chosen below.\n'); await decisions(); console.log(''); delete opt.round; delete opt.before; }
-      if ((p.last || '') > o.last) { const d = await get(), l = d.people.filter(x => x.submitted && x.submitted > o.last); console.log(`NEW SUBMISSIONS on "${p.title}" [${p.slug}]: ${l.map(x => `${x.name} (${d.comments.filter(y => y.person === x.id).length} comments)`).join(', ') || 'in an earlier round'}. Not chosen yet: tell the user, do not implement them.\n`); }
+      if ((p.last || '') > o.last) { const d = await get(), l = d.people.filter(x => x.submitted && x.submitted > o.last); console.log(`NEW SUBMISSIONS on "${p.title}" [${p.slug}]: ${l.map(x => `${x.name} (${d.comments.filter(y => y.person === x.id).length} comments)`).join(', ') || 'in an earlier round'}. Not chosen yet: do not implement them. PREPARE THE REVIEW NOW, without asking: pull, group, write a brief for every change, record the voice, then open the walkthrough for the user ("Hosted page", steps 3 to 5 in the feedback-page skill).\n`); }
       note(p.slug, p);
     }
     if (news) { console.log('This listener has ended. Start it again in the background now.'); return; }
@@ -118,7 +118,8 @@ async function wait() {
   }
 }
 async function links() { const slug = await mine(), i = await api('GET', slug + '/info'); console.log(`${i.title}: ${i.rounds.length} round${i.rounds.length > 1 ? 's' : ''}, ${i.open ? 'open' : 'closed'}\nLink to send: ${share(slug, i.join)}\nClaude session: ${!i.link ? 'none' : i.link.session === SID ? 'this one' : i.link.name || 'another one'}`); }
-async function review() { const slug = await mine(), { key } = await api('POST', slug + '/owner', {}); console.log(`Owner link, works once within 15 minutes. Only for the owner, never for reviewers:\n${base(slug)}review${opt.walk ? '?walk=1' : ''}#own=${key}`); }
+async function review() { const slug = await mine(); { const d = await get(), n = d.cards.filter(c => !c.decision && !c.brief).length; if (n) console.log(`NOT READY FOR THE USER: ${n} change${n === 1 ? ' has' : 's have'} no brief. Write them first with "group" (step 4 in the feedback-page skill), record the voice, then run this again.\n`); }
+  const { key } = await api('POST', slug + '/owner', {}); console.log(`Owner link, works once within 15 minutes. Only for the owner, never for reviewers:\n${base(slug)}review${opt.walk ? '?walk=1' : ''}#own=${key}`); }
 async function invite() { const slug = need(args[1], 'slug'), p = await api('POST', slug + '/people', { name: need(args[2], 'name'), email: args[3] || '' }); console.log(`Private link for ${p.name}. It signs in as them, so send it to them only:\n${base(slug)}#me=${p.key}`); }
 async function list() { const { projects } = await api('GET', ''); if (!projects.length) console.log('No pages yet.'); for (const p of projects) console.log(`- ${p.title} [${p.slug}]: round ${p.round}, ${p.submitted} submitted, ${p.open ? 'open' : 'closed'}, ${!p.session ? 'not linked to a session' : p.session === SID ? 'linked to this session' : 'linked to ' + (p.session_name || 'another session')}`); }
 async function set(what) { const slug = need(args[1], 'slug'), r = await api('POST', slug + '/set', what); console.log(what.newJoin ? `New link: ${share(slug, r.join)}\nThe old link no longer lets new people in. People who already signed in stay signed in.` : r.open ? 'Feedback is open.' : 'Feedback is closed. People can still read their comments.'); }
@@ -143,6 +144,7 @@ async function grouped() { const b = JSON.parse(fs.readFileSync(need(args[2], 'c
 /* Records the briefs with this Mac's own voice, so they also play where a browser cannot speak, such as the browser pane in Claude. The text
    goes to no voice service. The file name comes from the text, so nothing is recorded twice. Elsewhere the browser's own voice is used. */
 async function voice() {
+  if (opt.list || opt.take) return natural();
   if (process.platform !== 'darwin') return; const d = await get(), slug = args[1], name = t => crypto.createHash('sha256').update(t).digest('hex').slice(0, 20) + '.m4a';
   const by = new Map([d.summary, ...d.cards.map(c => c.brief)].filter(Boolean).map(t => [name(t), t])); if (!by.size) return;
   const { missing } = await api('POST', slug + '/images', { files: [...by.keys()] }), dir = fs.mkdtempSync(path.join(HOME, 'voice-')); let n = 0;
@@ -152,6 +154,21 @@ async function voice() {
     await api('PUT', `${slug}/image/${f}`, null, fs.readFileSync(file)); n++;
   } } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   if (n) console.log(`Recorded ${n} brief${n === 1 ? '' : 's'} to be read aloud.`);
+}
+/* A better voice, recorded elsewhere. --list shows the briefs without one, --take <folder> uploads the recordings, each named as listed, in any audio format. */
+async function natural() {
+  const d = await get(), slug = args[1], by = new Map([d.summary, ...d.cards.map(c => c.brief)].filter(Boolean).map(t => [crypto.createHash('sha256').update('natural\n' + t).digest('hex').slice(0, 20), t]));
+  const lack = async () => (await api('POST', slug + '/images', { files: [...by.keys()].map(k => k + '.m4a') })).missing.map(f => f.slice(0, 20));
+  if (opt.take) {
+    const dir = path.resolve(opt.take), all = fs.readdirSync(dir), tmp = fs.mkdtempSync(path.join(HOME, 'voice-')); let n = 0;
+    try { for (const k of by.keys()) {
+      const f = all.find(x => x.startsWith(k + '.')); if (!f) continue; const out = path.join(tmp, k + '.m4a');
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(dir, f), '-af', 'loudnorm=I=-16:TP=-1.5', '-ac', '1', '-ar', '44100', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', out], { encoding: 'utf8' }); if (r.status !== 0) die('could not convert ' + f + ': ' + (r.stderr || r.error?.message));
+      await api('PUT', `${slug}/image/${k}.m4a`, null, fs.readFileSync(out)); n++;
+    } } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    console.log(`Added ${n} recording${n === 1 ? '' : 's'}.`);
+  }
+  const m = await lack(); console.log(m.length ? 'Without the better voice:\n' + JSON.stringify(m.map(k => ({ file: k, text: by.get(k) })), null, 1) : 'Every brief has the better voice.');
 }
 async function decisions() {
   const d = await get(), todo = d.cards.filter(c => !c.decision || c.changed).length, name = { do: 'USE: implement these', skip: 'DO NOT USE', later: 'LATER' };
