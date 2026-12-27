@@ -232,7 +232,7 @@ function makeClock() {
     if (m.go !== 'scrub') want = null;
     if (m.go === 'scrub') return scrub(m.at);
     if (m.go === 'freeze') { job++; clock.stop(); tell({ busy: false }); }
-    else if (m.go === 'play') { job++; const end = time() >= length() - .2; clock.pace(1); clock.go(); player.hideCover?.(); if (end) player.seekTo(0, true); else if (!player.playing) player.play?.(); tell({ busy: false }); }
+    else if (m.go === 'play') { job++; const end = time() >= length() - .2; clock.pace(1); clock.go(m.quiet); player.hideCover?.(); if (end) player.seekTo(0, true); else if (!player.playing) player.play?.(); tell({ busy: false }); }
     else if (m.go === 'on' && clock.stopped) return runTo(time() + m.by);
     else if (m.go === 'to' || m.go === 'on') return reach(m);
   }

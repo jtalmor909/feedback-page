@@ -202,13 +202,17 @@ async function serve() {
       if (get && what === '') {
         const nonce = crypto.randomBytes(16).toString('base64');
         return reply(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(HERE, 'page.html'), 'utf8').replaceAll('__NONCE__', nonce),
-          { 'Content-Security-Policy': `default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'nonce-${nonce}'; font-src 'self'; frame-src 'self'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
+          { 'Content-Security-Policy': `default-src 'none'; img-src 'self'; media-src blob:; connect-src 'self'; style-src 'nonce-${nonce}'; font-src 'self'; frame-src 'self'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
       }
       if (get && what === 'data') { const st = loadState(slug); return json(200, { page, player: true, comments: Object.values(st.comments), ...statusOf(slug, st, page) }); }
       if (get && what === 'status') return json(200, statusOf(slug, loadState(slug), page));
       if (get && rest[0] === 'fonts') {
         if (rest.length !== 2 || !/^[A-Za-z]+-[a-z]+\.woff2$/.test(rest[1])) return no();
         return reply(200, 'font/woff2', fs.readFileSync(path.join(HERE, 'fonts', rest[1])), { 'Cache-Control': 'private, max-age=86400' });
+      }
+      if (get && rest[0] === 'voice') { // the tour, read aloud
+        if (rest.length !== 2 || !/^[a-f0-9]{20}\.m4a$/.test(rest[1]) || !fs.existsSync(path.join(HERE, 'voice', rest[1]))) return no();
+        return reply(200, 'audio/mp4', fs.readFileSync(path.join(HERE, 'voice', rest[1])), { 'Cache-Control': 'private, max-age=86400' });
       }
       if (get && rest[0] === 'assets') {
         const f = rest[1]; if (rest.length !== 2 || !page.items.some(i => i.images.some(m => m.file === f))) return no();

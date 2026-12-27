@@ -69,6 +69,8 @@ If files in `site/`, `player.html` or `page.html` changed, also update your own 
 node ~/.claude/skills/feedback-page/site.mjs deploy
 ```
 
+The tour is read aloud from the recordings in `voice/`. Each file is named after its text, so a changed or new tour line stays silent until you add a recording: `<first 20 hex of sha256("natural\n" + line)>.m4a`, where the line is the title, a full stop and the text. Add new files to the list in `site/worker.js` too.
+
 Everyone gets it the next time they use the skill in a new session.
 
 The Instrument Sans font is included under the SIL Open Font License, see `fonts/OFL.txt`.

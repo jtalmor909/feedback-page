@@ -11,17 +11,17 @@
 *{box-sizing:border-box;min-width:0}html{scroll-padding-top:calc(var(--top,130px) + 8px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-.top{position:sticky;top:0;z-index:5;background:linear-gradient(-75deg,var(--blush) -30%,var(--bg) 42%),var(--bg);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .wrap{max-width:1480px;margin:0 auto;padding:14px 40px}main.wrap{padding-top:28px}
-.bar,.tools{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.tools{margin-top:10px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 h1{font-size:21px;font-weight:500;letter-spacing:-.03em;line-height:1.25;margin:0;text-wrap:balance}.head{flex:1 1 260px}
 button,.menu summary,.direct,.watch,textarea,select{transition:background-color .18s ease-out,border-color .18s ease-out,color .18s ease-out}
-button{font:inherit;font-size:14px;font-weight:500;min-height:40px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button{font:inherit;font-size:14px;font-weight:500;min-height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover:not(:disabled){border-color:var(--line2)}button:disabled{cursor:default}
-#send{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600;border-radius:12px;padding:0 22px;min-height:44px}#send:hover:not(:disabled){background:var(--lime);border-color:#111;color:#111}#send:disabled{background:light-dark(#f4f4f4,#262325);border-color:transparent;color:var(--mute)}#fresh{background:var(--lime);border-color:#111;color:#111}
+#send{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#send:hover:not(:disabled){background:var(--lime);border-color:#111;color:#111}#send:disabled{background:light-dark(#f4f4f4,#262325);border-color:transparent;color:var(--mute)}#fresh{background:var(--lime);border-color:#111;color:#111}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .state{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--mute)}
-#save{font-weight:600}#save.ok{color:var(--ok)}#save.bad,#claude.bad{color:var(--bad)}
+#save.bad,#claude.bad{color:var(--bad);font-weight:600}
 #intro{margin:0 auto 8px;max-width:70ch;white-space:pre-wrap;text-align:center}.hint{color:var(--mute);font-size:14px;margin:0;text-align:center}
 /* An item: its frames in the middle, its comments in a column beside them. Without room for that, everything stacks in the middle. */
 section{container-type:inline-size;padding:56px 0 64px;border-bottom:1px solid var(--line)}section:last-child{border:0}
@@ -38,7 +38,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-betwee
 .shot{position:relative;display:block;width:fit-content;max-width:100%;cursor:crosshair;user-select:none;-webkit-user-select:none;border-radius:8px;box-shadow:0 0 0 1px var(--line)}
 .shot img{display:block;max-width:100%;height:auto;border-radius:8px;user-select:none}
 .play{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;margin:-4px 0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.play::before{content:"";border:solid transparent;border-width:4.5px 0 4.5px 7px;border-inline-start-color:currentColor;flex:none}.play:hover{background:var(--lime);color:#111;border-color:#111}
-.play.now{background:var(--ink);color:var(--bg);border-color:var(--ink)}.panel>.play{margin:0;font-size:14px;border:0}.meta .play{margin:2px 0 2px 6px;min-height:26px}
+.play.now{background:var(--ink);color:var(--bg);border-color:var(--ink)}.meta .play{margin:2px 0 2px 6px;min-height:26px}
 #dock{position:fixed;z-index:4;right:16px;top:calc(var(--top,130px) + 12px);width:var(--dw,320px);background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 32px rgba(18,18,18,.14);overflow:hidden}
 #dock header{display:flex;align-items:center;gap:4px 10px;padding:6px 6px 6px 16px;font-size:14px}#docktitle{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#docktime{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 #dock header a{white-space:nowrap;color:var(--ink);padding:8px 4px;text-underline-offset:3px}#dockx{min-height:36px;padding:0 12px;border:0;background:none}#dockx:hover{background:var(--soft)}
@@ -60,27 +60,27 @@ textarea:hover{border-color:var(--line2)}textarea:focus{outline:2px solid var(--
 .gen{display:block}.gen span{font-size:14px;font-weight:600}.gen textarea{margin-top:6px;min-height:72px}.gen small{font-size:13px;color:var(--mute);font-weight:400;margin-inline-start:8px}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 20px;border-radius:99px;font-size:14px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .15s}#toast.on{opacity:1}
 body.hidesent .pin.sent:not(.hl),body.hidesent .area.sent:not(.hl),body.hidesent li.sent:not(:focus-within){display:none}
-#view{display:contents}.menu{position:relative}.menu summary,.direct{display:flex;align-items:center;gap:6px;min-height:38px;padding:0 16px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none;max-width:100%}
-.menu summary::-webkit-details-marker{display:none}.menu summary:hover,.direct:hover,.menu[open] summary{border-color:var(--line2)}.menu[open] summary,.direct:hover{background:var(--soft)}
-.menu summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-inline-start:2px;flex:none}.menu[open] summary::after{transform:translateY(1px) rotate(225deg)}
-.menu summary .name{font-weight:400}.menu summary .val{font-weight:600;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.menu.on summary{border-color:transparent;background:var(--blush)}.menu.on summary:hover,.menu.on[open] summary{border-color:var(--line2)}
-.bar .menu summary{min-height:44px;border-radius:12px}.direct{text-decoration:none}
-.panel{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:max-content;min-width:230px;max-width:min(400px,calc(100vw - 32px));max-height:min(60vh,460px);overflow-y:auto;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 32px rgba(18,18,18,.14)}
-.bar .panel{left:auto;right:0}
+/* The top holds the title, Menu and the main action. Everything else is in the drawer. All controls share one shape. */
+.top button{min-height:44px;padding:0 16px;white-space:nowrap}#menu{display:inline-flex;align-items:center;gap:8px}#menu svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+#veil{position:fixed;inset:0;z-index:7}#drawer{position:fixed;z-index:8;top:0;bottom:0;right:0;width:min(360px,calc(100vw - 32px));overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-left:1px solid var(--line);box-shadow:0 0 40px rgba(18,18,18,.16);padding:0 12px 24px;animation:drawer .22s cubic-bezier(.22,1,.36,1)}@keyframes drawer{from{transform:translateX(32px);opacity:0}}
+#drawer header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:12px 0 8px 12px;font-size:17px;font-weight:600}#drawerx{border:0;background:none;min-height:44px;padding:0 12px;color:var(--mute)}#drawerx:hover{color:var(--ink);background:var(--soft)}
+.grp{border-top:1px solid var(--line);padding:8px 0}.grp h2{font-size:13px;font-weight:500;letter-spacing:0;line-height:1.4;color:var(--mute);margin:8px 12px 2px}.grp p{margin:2px 12px 8px;font-size:13px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}
+.it{display:flex;align-items:center;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:none;font-size:15px;font-weight:500;text-align:start}.it:hover:not(:disabled){background:var(--soft)}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 12px;font-size:15px;font-weight:500;color:var(--ink)}.pick select{font:inherit;font-size:14px;min-height:40px;max-width:60%;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0 10px}.pick:has(select[hidden]){display:none}
+.menu summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;font-size:15px;font-weight:500;cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none}
+.menu summary::-webkit-details-marker{display:none}.menu summary:hover{background:var(--soft)}.menu summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin:0 2px;flex:none}.menu[open] summary::after{transform:translateY(1px) rotate(225deg)}
+.menu summary>:first-child{flex:1}.menu summary .val{font-size:14px;font-weight:400;color:var(--mute);max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.menu.on summary .val{color:var(--live);font-weight:600}.panel{padding:0 4px 8px}
 .opt{display:flex;align-items:center;border-radius:12px;font-size:14px}.opt:hover,.opt:focus-within{background:var(--soft)}
 .opt label{flex:1;display:flex;align-items:center;gap:9px;min-height:38px;padding:4px 8px;cursor:pointer;overflow-wrap:anywhere}.opt:has(input:not(:checked)) label{color:var(--mute)}
 .opt input{accent-color:var(--ink);width:16px;height:16px;margin:0;flex:none}
 .opt b{font-size:12px;line-height:20px;min-width:20px;text-align:center;border-radius:99px;background:var(--pin);color:var(--onpin);padding:0 6px;margin-inline-end:4px}.opt b:empty{display:none}
 .opt button,.opt .go{flex:none;display:flex;align-items:center;border:0;border-radius:12px;background:none;min-height:38px;padding:0 9px;font-size:13px;color:var(--mute);text-decoration:none}.opt button:hover,.opt .go:hover{color:var(--ink);text-decoration:underline}
-.panel>button,#account>button,.panel .watch{display:flex;align-items:center;width:100%;min-height:38px;padding:4px 8px;border:0;border-radius:12px;background:none;font-size:14px;font-weight:400;text-align:start;text-decoration:none;color:var(--ink);white-space:normal}.panel>button:hover,#account>button:hover,.panel .watch:hover{background:var(--soft);color:var(--ink)}
-.pick{display:grid;gap:4px;padding:6px 8px 10px;font-size:13px;color:var(--mute)}.pick select{font:inherit;font-size:14px;min-height:38px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0 10px}
-#viewall{border:0;background:none;min-height:36px;padding:0 8px;text-decoration:underline;text-underline-offset:3px}#count{font-size:14px;color:var(--mute);margin-inline-start:4px}
+.panel>button,.panel .watch,#watch>.direct{display:flex;align-items:center;width:100%;min-height:40px;padding:4px 8px;margin:0;border:0;border-radius:10px;background:none;font-size:14px;font-weight:400;text-align:start;text-decoration:none;color:var(--ink);white-space:normal}.panel>button:hover,.panel .watch:hover,#watch>.direct:hover{background:var(--soft);color:var(--ink)}#watch>.direct{min-height:44px;padding:8px 12px;font-size:15px;font-weight:500}#layout>.opt label,#hide label{min-height:44px;padding:4px 12px;font-size:15px;font-weight:500}
+.state button{border:0;background:none;min-height:0;padding:0;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .imgs.grid figure{grid-column:var(--c);grid-row:calc(var(--r)*2 - 1)/span 2}.imgs figure{order:var(--o)}
 body:not(.nofit) .shot img.fit{max-height:calc(100vh - var(--top,130px) - 60px);min-height:0}
 body.wide .wrap{max-width:1840px}
 .shot.txt{width:100%;min-width:min(240px,100%);max-width:60ch;background:var(--soft);border-radius:20px;box-shadow:none;padding:42px 22px 22px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start;cursor:pointer;font-size:17px}
-#help{width:44px;min-height:44px;padding:0;font-size:17px;font-weight:600}#export{min-height:44px;border-radius:12px}
 #tour{position:fixed;inset:0;z-index:20}#spot{position:absolute;border-radius:16px;box-shadow:0 0 0 3px var(--pin),0 0 0 200vmax rgba(17,17,17,var(--dim,.45));transition:box-shadow .3s,left .22s ease-out,top .22s ease-out,width .22s ease-out,height .22s ease-out;pointer-events:none}
 #spot.live{transition:none}#tip{z-index:2;transition:left .3s cubic-bezier(.2,.8,.2,1),top .3s cubic-bezier(.2,.8,.2,1);position:absolute;width:min(350px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px 16px;box-shadow:0 16px 40px rgba(18,18,18,.3)}#tip:focus{outline:none}
 #tipbar{display:flex;gap:4px;margin-bottom:12px}#tipbar i{flex:1;height:4px;border-radius:4px;background:var(--line)}#tipbar .was{background:var(--ink)}#tipbar .now{background:var(--pin)}
@@ -89,30 +89,24 @@ body.wide .wrap{max-width:1840px}
 .demo{pointer-events:none}.pin.demo{display:grid;place-items:center;box-sizing:border-box}#tip button{white-space:nowrap;padding-inline:16px}#tip #tipx{padding-inline:0 6px}.demo.pop{animation:pop .28s cubic-bezier(.2,.8,.2,1) both}@keyframes pop{from{transform:scale(.3);opacity:0}}
 li.demo.pop{animation-name:rise}@keyframes rise{from{transform:translateY(12px);opacity:0}}.typing textarea,textarea.lit{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:-1px}
 .bubble{position:absolute;z-index:1;display:flex;gap:10px;padding:10px 14px 10px 10px;border-radius:16px;background:var(--panel);box-shadow:0 8px 24px rgba(18,18,18,.35);font-size:15px;line-height:24px;min-height:24px}.bubble b{flex:none;width:24px;height:24px;border-radius:99px;background:var(--pin);color:var(--onpin);font-size:13px;text-align:center}.bubble.typing span::after{content:"";display:inline-block;width:2px;height:1.1em;margin-inline-start:2px;vertical-align:-.2em;background:currentColor}
-.opt.lit,.panel button.lit,.pick.lit{background:var(--soft);border-radius:12px}
+.opt.lit,.panel button.lit,.pick.lit,.it.lit{background:var(--soft);border-radius:12px}
 .chip{position:absolute;left:0;top:0;z-index:3;padding:10px 16px;border-radius:12px;background:var(--lime);color:#111;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(18,18,18,.3);white-space:nowrap}
 .sender{position:absolute;z-index:1;display:grid;place-items:center;padding:0 22px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}.sender.done{background:var(--lime);color:#111}#tour>.pin{z-index:3}#tipplay{border-radius:12px}
 #tip small{font-size:13px;color:var(--mute)}#tip h2{font-size:21px;margin:2px 0 6px}#tip p{margin:0;font-size:15px;line-height:1.5}#tip .row{display:flex;gap:6px;margin-top:16px}
-#tipx{border:0;background:none;padding:0 10px 0 0;margin-inline-end:auto;color:var(--mute)}#tipx:hover{color:var(--ink);text-decoration:underline}#tipnext{background:var(--ink);color:var(--bg);border-color:var(--ink);border-radius:12px;font-weight:600}#tipnext:hover{background:var(--lime);color:#111;border-color:#111}#tipback{border-radius:12px}
+#tipx{border:0;background:none;padding:0 10px 0 0;margin-inline-end:auto;color:var(--mute)}#tipx:hover{color:var(--ink);text-decoration:underline}#tipnext{background:var(--ink);color:var(--bg);border-color:var(--ink);border-radius:12px;font-weight:600}#tipnext:hover{background:var(--lime);color:#111;border-color:#111}#tipback{border-radius:12px}#tip #tipvoice{position:absolute;top:32px;right:12px;min-height:32px;padding:0 8px;border:0;background:none;color:var(--mute);font-size:13px}#tipvoice:hover{color:var(--ink);text-decoration:underline}
 figure.current .shot{box-shadow:0 0 0 3px var(--live)}figure.current figcaption>span,.opt.current label>span{color:var(--live)}figure.current figcaption>span::after,.opt.current label>span::after{content:attr(data-mark);margin-inline-start:8px;padding:2px 8px;border-radius:99px;background:var(--live);color:light-dark(#fff,#111);font-size:11px;font-weight:700}figcaption>span[data-mark=""]::after,.opt label>span[data-mark=""]::after{display:none}
-.me{margin:6px 8px 2px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}#account{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
 .gone{font-size:14px;color:var(--mute);margin:20px 0 0}
-@media(max-width:680px){.imgs.grid{grid-template-columns:minmax(0,1fr)}.imgs.grid figure{grid-column:auto;grid-row:span 2}.wrap{padding:12px 16px}section{padding:40px 0 48px}.menu{position:static}.panel,.bar .panel{left:0;right:0;width:auto;max-width:none}.top{position:static}.imgs{gap:28px 14px}.imgs.many{grid-template-columns:minmax(0,1fr)}body.sized .imgs,body.sized .imgs.grid,body.sized .imgs.many{grid-template-columns:minmax(0,1fr)}body.sized .shot img,body.sized .shot:not(.txt),body.sized figure:has(img){max-width:100%}}
+@media(max-width:680px){.imgs.grid{grid-template-columns:minmax(0,1fr)}.imgs.grid figure{grid-column:auto;grid-row:span 2}.wrap{padding:12px 16px}section{padding:40px 0 48px}#send{flex:1}.top{position:static}.imgs{gap:28px 14px}.imgs.many{grid-template-columns:minmax(0,1fr)}body.sized .imgs,body.sized .imgs.grid,body.sized .imgs.many{grid-template-columns:minmax(0,1fr)}body.sized .shot img,body.sized .shot:not(.txt),body.sized figure:has(img){max-width:100%}}
 @media(max-width:900px){#dock{top:auto;bottom:8px;right:8px}body.playing #room{padding:0 0 calc(var(--dh,300px) + 60px)}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){#drawer{animation:none}*{transition:none!important}}
 </style></head><body>
 <div class="top"><div class="wrap">
-  <div class="bar"><div class="head"><h1 id="title" dir="auto">Loading…</h1><div class="state"><span id="save" role="status">Loading…</span><span id="claude" role="status"></span></div></div>
-    <button id="fresh" hidden>Show Claude’s update</button>
-    <button id="help" aria-label="How does it work?" title="How does it work?">?</button>
-    <button id="share" hidden>Copy link to share</button><button id="export">Export JSON</button>
-    <details class="menu" id="options"><summary>Options</summary><div class="panel"><div id="layout"></div><div class="opt" id="hide" hidden><label><input type="checkbox" id="hidebox">Hide sent comments</label></div><button id="unsize" hidden>Reset frame size</button><button id="copy">Copy all comments</button><div id="account" hidden></div></div></details>
-    <button id="send" disabled>Send to Claude</button></div>
-  <div class="tools" id="tools" role="group" aria-label="Choose what to see" hidden><div id="view"></div><div id="watch" hidden></div><span id="count" role="status"></span><button id="viewall" hidden>Show everything</button></div>
-</div></div>
+  <div class="bar"><div class="head"><h1 id="title" dir="auto">Loading…</h1><div class="state"><span id="save" role="status">Loading…</span><span id="claude" role="status"></span><span id="count" role="status"></span><button id="viewall" hidden>Show everything</button></div></div>
+    <button id="fresh" hidden>Show Claude’s update</button><button id="menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500h12M2 8h12M2 11.500h12"/></svg>Menu</button><button id="send" disabled>Send to Claude</button></div></div></div>
 <div id="room"><main class="wrap"><p id="intro" dir="auto" hidden></p><p class="hint" id="hint" hidden>Click an image to pin a comment, or drag across it to mark an area.</p><div id="items"></div></main></div>
 <aside id="dock" aria-label="Video" hidden><header><span id="docktitle" dir="auto"></span><span id="docktime"></span><a id="docktab" target="_blank" rel="noopener noreferrer" aria-label="Open the video in a new tab">Open ↗</a><button id="dockx">Close</button></header><div id="stage"></div><p id="dockmsg" role="status" hidden></p></aside>
-<div id="tour" hidden><div id="spot"></div><div id="cursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 2l7 18.5 2.7-7.8L20.500 10z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></div><div id="tip" role="dialog" aria-modal="true" aria-labelledby="tiptitle" aria-describedby="tiptext" tabindex="-1"><div id="tipbar" aria-hidden="true"></div><small id="tipn"></small><h2 id="tiptitle"></h2><p id="tiptext"></p><div class="row"><button id="tipx">Close</button><button id="tipplay">Pause</button><button id="tipback">Back</button><button id="tipnext">Next</button></div></div></div>
+<div id="tour" hidden><div id="spot"></div><div id="cursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 2l7 18.5 2.7-7.8L20.500 10z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></div><div id="tip" role="dialog" aria-modal="true" aria-labelledby="tiptitle" aria-describedby="tiptext" tabindex="-1"><div id="tipbar" aria-hidden="true"></div><button id="tipvoice" aria-pressed="true">Voice on</button><small id="tipn"></small><h2 id="tiptitle"></h2><p id="tiptext"></p><div class="row"><button id="tipx">Close</button><button id="tipplay">Pause</button><button id="tipback">Back</button><button id="tipnext">Next</button></div></div></div>
+<div id="veil" hidden></div><aside id="drawer" role="dialog" aria-modal="true" aria-label="Menu" hidden><header>Menu<button id="drawerx">Close</button></header><div class="grp" id="tools" hidden><h2>What to see</h2><div id="view"></div><div id="watch" hidden></div></div><div class="grp"><div id="layout"></div><div class="opt" id="hide" hidden><label><input type="checkbox" id="hidebox">Hide sent comments</label></div><button class="it" id="unsize" hidden>Reset frame size</button></div><div class="grp"><button class="it" id="share" hidden>Copy link to share</button><button class="it" id="copy">Copy all comments</button><button class="it" id="export">Export comments as JSON</button><button class="it" id="help">How does it work?</button></div><div class="grp" id="account" hidden></div></aside>
 <div id="toast" role="status"></div>
 <script nonce="__NONCE__">
 {
@@ -158,7 +152,7 @@ function hint(){$('hint').hidden=!$('hint').textContent||[...C.values()].some(c=
 function bar(){
   const s=$('save'),n=unsent();
   s.className=pending.size&&(!online||refused)||!online?'bad':pending.size?'':'ok';
-  s.textContent=refused&&pending.size?'NOT saved: this comment was not accepted. Copy it, then reload.':pending.size&&!online?'NOT saved. '+(draftOk?'Your text is kept in this browser and will be saved when the page reconnects.':'Choose Options, then Copy all comments, so it is not lost.'):pending.size?'Saving…':!online?'Disconnected':hosted?'Saved':'Saved on this Mac';
+  s.textContent=refused&&pending.size?'NOT saved: this comment was not accepted. Copy it, then reload.':pending.size&&!online?'NOT saved. '+(draftOk?'Your text is kept in this browser and will be saved when the page reconnects.':'Open Menu, then choose Copy all comments, so it is not lost.'):pending.size?'Saving…':!online?'Disconnected':hosted?'Saved':'Saved on this Mac';
   const c=$('claude'),t=last&&new Date(last.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});c.className='';
   if(hosted)hostedBar(c,n,t);
   else if(!online){c.className='bad';c.textContent='The page lost its connection. Write “restart feedback” to Claude in the chat.'}
@@ -295,19 +289,16 @@ function buildWatch(){
   if(list.length===1){list[0].link.classList.add('direct');w.append(list[0].link)}
   else if(list.length)w.append(menu('Watch',list.map(x=>x.link)).box);
 }
-/* A button that opens a small panel. One is open at a time; Esc or a click elsewhere closes it. */
+/* A part of the drawer that folds open. */
 function menu(name,rows,val){
   const top=el('summary',{},el('span',{textContent:name,dir:'auto',className:val?'name':''}));if(val)top.append(val);
   const panel=el('div',{className:'panel'},...rows),box=el('details',{className:'menu'},top,panel);return{box,panel};
 }
-const openMenu=()=>document.querySelector('.menu[open]'),closeMenus=but=>document.querySelectorAll('.menu[open]').forEach(m=>{if(m!==but)m.open=false});
-let dismissed=false;
-// The click that closes a menu must not also leave a comment on the image under it.
-addEventListener('pointerdown',e=>{const m=openMenu();dismissed=false;if(!m||m.contains(e.target)||e.target.closest('#tour'))return;closeMenus();if(e.target.closest('.shot')){dismissed=true;e.stopPropagation();e.preventDefault()}},true);
-addEventListener('click',e=>{if(dismissed&&e.target.closest?.('.shot')){e.stopPropagation();e.preventDefault()}dismissed=false},true);
-addEventListener('keydown',e=>{const m=openMenu();if(e.key==='Escape'&&m){const back=m.contains(document.activeElement);m.open=false;if(back)m.querySelector('summary').focus()}});
-document.addEventListener('toggle',e=>{const m=e.target;if(!m.matches?.('.menu')||!m.open)return;closeMenus(m);
-  const p=m.querySelector('.panel');p.style.translate='';const r=p.getBoundingClientRect(),over=r.right-(innerWidth-12);if(over>0)p.style.translate=-Math.min(over,r.left-12)+'px'},true);
+/* The drawer on the right. A click beside it, Esc or Close shuts it. */
+const openDrawer=quiet=>{$('drawer').hidden=$('veil').hidden=false;$('menu').setAttribute('aria-expanded',true);if(!quiet)$('drawerx').focus()},closeDrawer=back=>{if($('drawer').hidden)return;$('drawer').hidden=$('veil').hidden=true;$('menu').setAttribute('aria-expanded',false);if(back)$('menu').focus({preventScroll:true})};
+$('menu').onclick=()=>openDrawer();$('drawerx').onclick=$('veil').onclick=()=>closeDrawer(true);
+$('drawer').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();return closeDrawer(true)}if(e.key!=='Tab')return;const b=[...$('drawer').querySelectorAll('button:not(:disabled),select,input,summary,a')].filter(x=>x.getClientRects().length),i=b.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===b.length-1){e.preventDefault();b[e.shiftKey?b.length-1:0].focus()}});
+const closeMenus=closeDrawer;
 /* The video panel. Blings demo links play here, in a sandboxed frame (player.html) that cannot reach this page. */
 let canPlay=false,frame=null,now=null;
 function playable(url){
@@ -404,7 +395,7 @@ function buildView(){
     if([...s.options].some(o=>o.value===view.cols))s.value=view.cols;s.onchange=change(()=>{view.cols=s.value});f.append(el('label',{className:'pick'},'Side by side',s))}
   if(imgs.some(m=>m.file)){const c=el('input',{type:'checkbox',checked:view.fit});c.onchange=change(()=>{view.fit=c.checked;setSize(0)});f.append(el('div',{className:'opt'},el('label',{},c,'Fit images to window')))}
 }
-$('viewall').onclick=change(()=>{view.off=[];$('view').querySelector('summary')?.focus()});
+$('viewall').onclick=change(()=>{view.off=[];$('menu').focus({preventScroll:true})});
 new ResizeObserver(()=>{const t=document.querySelector('.top');document.documentElement.style.setProperty('--top',(getComputedStyle(t).position==='sticky'?t.offsetHeight:0)+'px')}).observe(document.querySelector('.top'));
 
 function build(){
@@ -478,7 +469,7 @@ function exported(){
       position:c.kind==='pin'&&!all?{x:c.x,y:c.y,...(c.w!=null?{width:c.w,height:c.h}:{})}:null,
       text:c.text,status:{new:'not sent',edited:'edited since sent',sent:'sent'}[state(c)],video:m?.watch?{url:m.watch,at:m.at??null}:null}})};
 }
-$('export').onclick=()=>{
+$('export').onclick=()=>{closeDrawer(true);
   const d=exported(),n=d.comments.length;if(!n)return toast('No comments to export yet');
   const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})),download:'feedback-'+d.page+'-'+d.exportedAt.slice(0,16).replace(/[T:]/g,'-')+'.json'});
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),600000);toast('Exporting '+n+(n>1?' comments':' comment'));
@@ -486,21 +477,21 @@ $('export').onclick=()=>{
 
 /* Hosted on the web: several people comment, each on their own. Rounds are the versions of this page that were shared so far. */
 function setHosted(h){
-  hosted=h;if(h.join)history.replaceState(null,'',location.pathname+location.search+'#join='+h.join);/* so a copied address works for others */$('share').hidden=!h.share;$('share').onclick=async()=>{try{await navigator.clipboard.writeText(hosted.share);toast('Link copied. Anyone with it can sign in and comment.')}catch{prompt('Copy this link:',hosted.share)}};
+  hosted=h;if(h.join)history.replaceState(null,'',location.pathname+location.search+'#join='+h.join);/* so a copied address works for others */$('share').hidden=!h.share;$('share').onclick=async()=>{closeDrawer(true);try{await navigator.clipboard.writeText(hosted.share);toast('Link copied. Anyone with it can sign in and comment.')}catch{prompt('Copy this link:',hosted.share)}};
   latest=h.rounds.at(-1).n;Object.assign(LABEL,{new:'Not submitted',edited:'Edited, not submitted',sent:'Submitted'});
   $('hide').querySelector('label').lastChild.textContent='Hide submitted comments';$('fresh').textContent='Open the new round';
   const a=$('account');a.hidden=false;
   if(h.rounds.length>1){const pick=el('select',{},...[...h.rounds].reverse().map(r=>el('option',{value:r.n,textContent:'Round '+r.n+(r.n===latest?' (latest)':'')+', '+new Date(r.created).toLocaleDateString([],{day:'numeric',month:'short'})})));
     pick.value=h.round;pick.onchange=async()=>{await flush();location.assign('../'+pick.value+'/')};a.append(el('label',{className:'pick'},'Round',pick))}
-  const me=el('p',{className:'me',textContent:'Signed in as '+h.name,dir:'auto'});a.append(me);
-  if(h.owner){a.append(el('button',{textContent:'Review everyone’s feedback',onclick:async()=>{await flush();location.assign('../review/'+h.round+'/')}}))}
+  const me=el('p',{textContent:'Signed in as '+h.name,dir:'auto'});a.append(me);
+  if(h.owner){a.append(el('button',{className:'it',textContent:'Review everyone’s feedback',onclick:async()=>{await flush();location.assign('../review/'+h.round+'/')}}))}
   else{
-    a.append(el('button',{textContent:'Continue on another device',title:'Open it on another device to continue as you. Do not share it.',onclick:async()=>{try{const r=await api('../mylink',{});await navigator.clipboard.writeText(r.link);toast('Copied. This link signs in as you, so keep it to yourself.')}catch{toast('Could not copy the link')}closeMenus()}}),
-      el('button',{textContent:'Sign out',onclick:async()=>{await flush();if(pending.size)return toast('Some comments are not saved yet');try{await api('../leave',{});location.assign('../'+location.hash)}catch{toast('Could not sign out')}}}));
+    a.append(el('button',{className:'it',textContent:'Continue on another device',title:'Open it on another device to continue as you. Do not share it.',onclick:async()=>{try{const r=await api('../mylink',{});await navigator.clipboard.writeText(r.link);toast('Copied. This link signs in as you, so keep it to yourself.')}catch{toast('Could not copy the link')}closeMenus()}}),
+      el('button',{className:'it',textContent:'Sign out',onclick:async()=>{await flush();if(pending.size)return toast('Some comments are not saved yet');try{await api('../leave',{});location.assign('../'+location.hash)}catch{toast('Could not sign out')}}}));
   }
   const last=STEPS.at(-1),more=STEPS.find(s=>s.title==='More options');
   last.title='Submit your feedback';last.text='Nobody else sees your comments until you click this. You can add more and submit again at any time.';
-  more.text='Choose the layout, hide comments you already submitted, '+(h.rounds.length>1?'open an earlier round, ':'')+'or sign out.';
+  more.text='Menu also has the layout, the link to share, and copies or exports all your comments. You can also '+(h.rounds.length>1?'open an earlier round, ':'')+(h.owner?'review everyone’s feedback.':'or sign out.');
 }
 
 /* "How does it work?": a short film on the real page. A drawn cursor does each thing while the card explains it.
@@ -512,15 +503,23 @@ const STEPS=[
   {on:()=>matchMedia('(pointer:coarse)').matches?null:first('.shot:not(.txt)'),/* a finger drag scrolls instead */title:'Mark an area',text:'Press and drag across a part of the frame to comment on all of it. Your comments are listed next to the frames and save by themselves.',show:showArea},
   {on:()=>first('.shot.txt'),title:'Comment on a text',text:'Click a text version to comment on all of it.',show:showText},
   {on:()=>first('.gen'),title:'Write general notes',text:'This box is for notes on the item as a whole. Everything saves by itself.',show:showNote},
-  {on:()=>first('#view .menu'),dim:.14,card:'right',title:'Choose what you see',text:()=>'Tick what to show, or click Only to see just one. Menus on this page: '+[...document.querySelectorAll('#view .name')].map(e=>e.textContent).join(', ')+'.',show:showView},
-  {on:()=>first('figcaption .play'),title:'Play that part of the video',text:'Opens the video next to the frames. A time or “Play this part” starts at the moment this frame shows. Comments on the frame get the same button.',show:showPlay},
+  {on:()=>$('view').children.length?$('menu'):null,dim:.14,title:'Choose what you see',say:'Open Menu. Tick what to show, or click Only to see just one.',text:()=>'Open Menu. Tick what to show, or click Only to see just one. On this page you can choose by: '+[...document.querySelectorAll('#view .name')].map(e=>e.textContent).join(', ')+'.',show:showView},
+  {on:()=>first('figcaption .play'),title:'Play that part of the video',text:'It opens the video next to the frames, at the moment this frame shows. Comments on the frame get the same button.',show:showPlay},
   {on:()=>first('figcaption a.watch'),title:'Watch the video',text:'Opens the video of this version in a new tab.',show:m=>showLeaving(m,'New tab ↗',-1)},
   {on:()=>first('.grip'),dim:.14,title:'Resize the frames',text:'Drag this handle and all frames change size together. Double-click it to go back.',show:showSize},
-  {on:()=>$('options'),title:'More options',text:'Choose the layout, hide comments you already sent, or copy all comments as text.',show:showOptions},
-  {on:()=>$('export'),title:'Export JSON',text:'Downloads all comments on this page as a file, with their version, position and video moment.',show:m=>showLeaving(m,'feedback.json',1)},
+  {on:()=>$('menu'),dim:.14,title:'More options',say:'Menu also has the layout, and copies or exports all your comments.',text:'Menu also has the layout, and copies or exports all your comments.',show:showOptions},
   {on:()=>$('send'),title:'Send to Claude',text:'Nothing reaches Claude until you click this. Only new and changed comments are sent, and you can send as often as you like.',show:showSend},
 ];
 let tour=null,movie=null,paused=false;
+/* The tour is read aloud. The lines are recorded and come with this tool (voice/, named after their text); a line without a recording stays silent. */
+let loud=true,deck=null;try{loud=localStorage.getItem('feedback:sound')!=='0'}catch{}
+const tapes=new Map,tape=t=>{if(!tapes.has(t))tapes.set(t,(async()=>{const r=await fetch('voice/'+[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('natural\n'+t)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,20)+'.m4a');return r.ok?URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'audio/mp4'})):null})().catch(()=>null));return tapes.get(t)};
+const lineOf=s=>{const v=x=>typeof x==='function'?x():x;return v(s.title)+'. '+(s.say||v(s.text))},hush=()=>{deck?.pause();deck=null};
+/* Resolves when the line was read, at once when there is no sound. */
+async function aloud(s,m){const url=loud?await tape(lineOf(s)):null;if(!url||m.dead||!loud)return;const a=deck=new Audio(url);m.undo(()=>a.pause());let over=false;a.onended=a.onerror=()=>over=true;a.play().catch(()=>over=true);while(!over&&!m.dead&&deck===a){if(paused&&!a.paused)a.pause();else if(!paused&&a.paused&&a.currentTime)a.play().catch(()=>over=true);await new Promise(r=>setTimeout(r,60))}}
+const voiceKey=()=>{$('tipvoice').textContent=loud?'Voice on':'Voice off';$('tipvoice').setAttribute('aria-pressed',loud)};
+$('tipvoice').onclick=()=>{loud=!loud;try{localStorage.setItem('feedback:sound',loud?'1':'0')}catch{}voiceKey();loud?again():hush()};voiceKey();
+const again=()=>{if(tour)step(tour.n)};
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,mid=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}};
 const cur={x:innerWidth/2,y:innerHeight/2},putCursor=p=>{Object.assign(cur,p);$('cursor').style.transform=`translate(${cur.x}px,${cur.y}px)`};
 // One running step. stop() ends it wherever it is and takes back everything it changed.
@@ -579,9 +578,9 @@ async function showNote(m,gen){
   if(t.value)return;const b=Object.values(boxes).find(b=>b.note===t),id=Object.keys(boxes).find(k=>boxes[k]===b);m.undo(()=>{const c=C.get('note-'+id);t.value=c&&!c.removed?c.text:''});await m.type(t,'Looks great overall. The ending feels a bit long.');
 }
 const hover=(m,e)=>{document.querySelectorAll('.lit').forEach(x=>x.classList.remove('lit'));e?.classList.add('lit');m.undo(()=>e?.classList.remove('lit'))};
-async function openBy(m,menu){const s=menu.querySelector('summary');await m.move(()=>mid(s));await m.click();menu.open=true;m.look=[menu.querySelector('.panel')];aim();await m.wait(250)}
-async function showView(m,menu){
-  await openBy(m,menu);const rows=[...menu.querySelectorAll('.opt')],row=rows.at(-1),off=[...view.off];m.undo(()=>{view.off=off;applyView()});
+async function openMenuBy(m){await m.move(()=>mid($('menu')));await m.click();openDrawer(true);m.card='low';m.look=[$('drawer')];aim();await m.wait(300)}
+async function showView(m){
+  await openMenuBy(m);const menu=$('view').firstElementChild,s=menu.querySelector('summary');await m.move(()=>mid(s));await m.click();menu.open=true;m.undo(()=>menu.open=false);await m.wait(250);const rows=[...menu.querySelectorAll('.opt')],row=rows.at(-1),off=[...view.off];m.undo(()=>{view.off=off;applyView()});
   const only=row.querySelector(':scope>button'),key=row.querySelector('input').dataset.k,keys=rows.map(r=>r.querySelector('input').dataset.k);
   hover(m,row);await m.move(()=>mid(only));await m.click();view.off=off.filter(k=>!keys.includes(k)).concat(keys.filter(k=>k!==key));applyView();aim();await m.wait(1500);
   if(seen(menu.all)){hover(m,menu.all);await m.move(()=>mid(menu.all));await m.click();view.off=off.filter(k=>!keys.includes(k));applyView();hover(m);aim()}await m.wait(700);
@@ -597,7 +596,7 @@ async function showSize(m,g){
   const go=(a,b,ms)=>m.run(ms,p=>{const e=(1-Math.cos(p*Math.PI))/2;setSize(a+(b-a)*e);putCursor(mid(g));aim()});
   await go(w,w*.62,1300);await m.wait(350);await go(w*.62,w,1300);m.release();
 }
-async function showOptions(m,menu){await openBy(m,menu);for(const r of[...menu.querySelectorAll('.panel .opt,.panel>div>.pick,.panel>button,#account>button')].filter(seen)){hover(m,r);await m.move(()=>{const b=r.getBoundingClientRect();return{x:b.left+Math.min(70,b.width/2),y:b.top+b.height/2}},420);await m.wait(260)}}
+async function showOptions(m){await openMenuBy(m);for(const r of[...$('drawer').querySelectorAll('.opt,.pick,.it')].filter(seen)){r.scrollIntoView({block:'nearest'});hover(m,r);await m.move(()=>{const b=r.getBoundingClientRect();return{x:b.left+Math.min(70,b.width/2),y:b.top+b.height/2}},420);await m.wait(260)}}
 async function showLeaving(m,text,way){
   const b=tour.target;await m.move(()=>mid(b));await m.click();const c=m.add($('tour'),el('div',{className:'chip',textContent:(way>0?'↓ ':'')+text})),p=mid(b),w=c.offsetWidth,card=$('tip').getBoundingClientRect(),from={x:Math.max(8,Math.min(innerWidth-w-8,p.x-w/2)),y:p.y-18},left=card.left-w-16;
   // a download drops next to the card, a new tab rises from the link
@@ -619,7 +618,7 @@ function aim(){
   Object.assign($('spot').style,{left:L+'px',top:T+'px',width:R-L+'px',height:B-T+'px'});
   const c=$('tip'),w=c.offsetWidth,h=c.offsetHeight,g=14,fit=(v,n,m)=>Math.max(12,Math.min(v,m-n-12)),small=W<=900;
   const shot=t.closest('.shot'),side=shot&&boxOf(shot)?.ol.parentNode.getBoundingClientRect(),beside=side&&side.left>=shot.getBoundingClientRect().right;
-  const at=tour.card==='right'&&!small?[W-w-16,H-h-16]:movie?.card==='left'?(small?[fit((W-w)/2,w,W),12]:[12,H-h-12]):beside?[fit(side.left,w,W),H-h-12]
+  const at=tour.card==='right'&&!small?[W-w-16,H-h-16]:movie?.card==='left'?(small?[fit((W-w)/2,w,W),12]:[12,H-h-12]):movie?.card==='low'?(small?[fit((W-w)/2,w,W),H-h-12]:[12,H-h-12]):beside?[fit(side.left,w,W),H-h-12]
     :B+g+h<H-8?[fit(L,w,W),B+g]:T-g-h>8?[fit(L,w,W),T-g-h]:R+g+w<W-8?[R+g,fit(T,h,H)]:L-g-w>8?[L-g-w,fit(T,h,H)]:[fit((L+R-w)/2,w,W),H-h-12];
   // While a frame is being resized the card stays put.
   if(!$('spot').classList.contains('live')){c.style.left=at[0]+'px';c.style.top=at[1]+'px'}
@@ -632,14 +631,14 @@ async function step(n,auto){
   const text=typeof s.text==='function'?s.text():s.text,last=n===tour.steps.length-1;
   $('tipn').textContent='How it works, '+(n+1)+' of '+tour.steps.length;$('tiptitle').textContent=s.title;$('tiptext').textContent=text;[...$('tipbar').children].forEach((e,i)=>e.className=i<n?'was':i===n?'now':'');
   $('tipback').hidden=!n;$('tipnext').textContent=last?'Done':'Next';aim();if(!auto)$('tip').focus({preventScroll:true});
-  const m=movie=film(),began=performance.now();await m.wait(auto?250:350);await s.show(m,t);if(m.dead)return;
+  const m=movie=film(),began=performance.now();await m.wait(auto?250:350);const heard=aloud(s,m);if(tour.steps[n+1])loud&&tape(lineOf(tour.steps[n+1]));await s.show(m,t);await heard;if(m.dead)return;
   if(last){tour.over=true;return setPaused(false)}if(still())return;
-  await m.wait(Math.max(1500,text.length*52-(performance.now()-began)));step(n+1,true);
+  await m.wait(deck?700:Math.max(1500,text.length*52-(performance.now()-began)));step(n+1,true);
 }
 function startTour(){
-  closeMenus();const steps=STEPS.filter(s=>seen(s.on()));if(!steps.length)return;tour={steps,y:scrollY};$('tipbar').replaceChildren(...steps.map(()=>el('i')));$('tour').hidden=false;putCursor(mid($('help')));for(const e of[document.querySelector('.top'),$('room'),$('dock')])e.inert=true;step(0);
+  closeMenus();const steps=STEPS.filter(s=>seen(s.on()));if(!steps.length)return;tour={steps,y:scrollY};$('tipbar').replaceChildren(...steps.map(()=>el('i')));$('tour').hidden=false;putCursor(mid($('menu')));for(const e of[document.querySelector('.top'),$('room'),$('dock'),$('drawer')])e.inert=true;step(0);
 }
-function endTour(){const y=tour.y;movie?.stop();movie=null;tour=null;closeMenus();$('tour').hidden=true;for(const e of[document.querySelector('.top'),$('room'),$('dock')])e.inert=false;scrollTo({top:y,behavior:'instant'});$('help').focus({preventScroll:true})}
+function endTour(){const y=tour.y;movie?.stop();hush();movie=null;tour=null;closeMenus();$('tour').hidden=true;for(const e of[document.querySelector('.top'),$('room'),$('dock'),$('drawer')])e.inert=false;scrollTo({top:y,behavior:'instant'});$('menu').focus({preventScroll:true})}
 $('help').onclick=startTour;$('tipx').onclick=endTour;$('tipback').onclick=()=>step(tour.n-1);$('tipnext').onclick=()=>tour.n===tour.steps.length-1?endTour():step(tour.n+1);$('tipplay').onclick=()=>tour.over?step(0):setPaused(!paused);
 addEventListener('scroll',aim,{passive:true});addEventListener('resize',aim);
 addEventListener('keydown',e=>{if(!tour)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();endTour()}else if(e.key===' '&&e.target===$('tip')){e.preventDefault();$('tipplay').click()}else if(e.key==='ArrowRight'&&tour.n<tour.steps.length-1)step(tour.n+1);else if(e.key==='ArrowLeft'&&tour.n)step(tour.n-1);

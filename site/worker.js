@@ -7,8 +7,31 @@ import REVIEW from './review.html';
 import VIDEO from './video.html';
 import F1 from '../fonts/InstrumentSans-latin.woff2';
 import F2 from '../fonts/InstrumentSans-latinext.woff2';
+import V0 from '../voice/15450201e8ba6ed684cf.m4a';
+import V1 from '../voice/2e1cf87f2ebcd8703802.m4a';
+import V2 from '../voice/2f4d3c4eebbeeb30a4d9.m4a';
+import V3 from '../voice/3596b5f8b9da3273d180.m4a';
+import V4 from '../voice/3a450fe6d983491f9ed6.m4a';
+import V5 from '../voice/3faf3ade2dbefc6d4da1.m4a';
+import V6 from '../voice/568859a55bc6856bc95c.m4a';
+import V7 from '../voice/5fb1b9ba05300b860fef.m4a';
+import V8 from '../voice/77b275ca9f8355172037.m4a';
+import V9 from '../voice/7aa4fb809c14ceb0edb8.m4a';
+import V10 from '../voice/95f9a1b43db4313c3c21.m4a';
+import V11 from '../voice/9bd8e799a6f89b9b5125.m4a';
+import V12 from '../voice/a5da7bed13c695d9203f.m4a';
+import V13 from '../voice/afa21b547690b043fc22.m4a';
+import V14 from '../voice/c3b8a0e593e097e9ee95.m4a';
+import V15 from '../voice/ce0836938aa6acebc421.m4a';
+import V16 from '../voice/df4078fcf6efb1d63c82.m4a';
+import V17 from '../voice/dfe26991afe69202369c.m4a';
+import V18 from '../voice/e2fe04e34fba313b000f.m4a';
+import V19 from '../voice/f67a249c346cc4d8c000.m4a';
+import V20 from '../voice/ff351df36cfde641d8be.m4a';
 
 const FONTS = { 'InstrumentSans-latin.woff2': F1, 'InstrumentSans-latinext.woff2': F2 };
+// The tours and the fixed lines of the walkthrough, read aloud. Each file is named after its text.
+const VOICE = { '15450201e8ba6ed684cf.m4a': V0, '2e1cf87f2ebcd8703802.m4a': V1, '2f4d3c4eebbeeb30a4d9.m4a': V2, '3596b5f8b9da3273d180.m4a': V3, '3a450fe6d983491f9ed6.m4a': V4, '3faf3ade2dbefc6d4da1.m4a': V5, '568859a55bc6856bc95c.m4a': V6, '5fb1b9ba05300b860fef.m4a': V7, '77b275ca9f8355172037.m4a': V8, '7aa4fb809c14ceb0edb8.m4a': V9, '95f9a1b43db4313c3c21.m4a': V10, '9bd8e799a6f89b9b5125.m4a': V11, 'a5da7bed13c695d9203f.m4a': V12, 'afa21b547690b043fc22.m4a': V13, 'c3b8a0e593e097e9ee95.m4a': V14, 'ce0836938aa6acebc421.m4a': V15, 'df4078fcf6efb1d63c82.m4a': V16, 'dfe26991afe69202369c.m4a': V17, 'e2fe04e34fba313b000f.m4a': V18, 'f67a249c346cc4d8c000.m4a': V19, 'ff351df36cfde641d8be.m4a': V20 };
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif', m4a: 'audio/mp4' };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, FILE = /^[a-f0-9]{20}\.(png|jpe?g|webp|gif|svg|avif|m4a)$/; // m4a: a brief read aloud, for the owner only
 const MAX_TEXT = 5000, MAX_COMMENTS = 500, MAX_PEOPLE = 300, DAY = 86400;
@@ -273,6 +296,7 @@ async function handle(req, env) {
   const slug = path[1], rest = path.slice(2), root = `/s/${slug}/`;
   if (path.length === 2) return new Response(null, { status: 302, headers: { Location: root } });
   if (get && rest.at(-2) === 'fonts') { if (!Object.hasOwn(FONTS, rest.at(-1))) throw new Stop(404); return reply(200, 'font/woff2', FONTS[rest.at(-1)], { 'Cache-Control': 'public, max-age=604800' }); }
+  if (get && rest.at(-2) === 'voice') { if (!Object.hasOwn(VOICE, rest.at(-1))) throw new Stop(404); return reply(200, 'audio/mp4', VOICE[rest.at(-1)], { 'Cache-Control': 'public, max-age=604800' }); }
   if (!get && req.headers.get('Origin') !== url.origin) throw new Stop(403);
   if (!get && req.method !== 'POST') throw new Stop(405);
 
