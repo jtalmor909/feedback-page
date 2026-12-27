@@ -9,8 +9,8 @@ import F1 from '../fonts/InstrumentSans-latin.woff2';
 import F2 from '../fonts/InstrumentSans-latinext.woff2';
 
 const FONTS = { 'InstrumentSans-latin.woff2': F1, 'InstrumentSans-latinext.woff2': F2 };
-const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif' };
-const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, FILE = /^[a-f0-9]{20}\.(png|jpe?g|webp|gif|svg|avif)$/;
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif', m4a: 'audio/mp4' };
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, FILE = /^[a-f0-9]{20}\.(png|jpe?g|webp|gif|svg|avif|m4a)$/; // m4a: a brief read aloud, for the owner only
 const MAX_TEXT = 5000, MAX_COMMENTS = 500, MAX_PEOPLE = 300, DAY = 86400;
 
 class Stop extends Error { constructor(code, msg) { super(msg || 'Not available'); this.code = code; } }
@@ -22,7 +22,7 @@ const reply = (code, type, body, extra = {}) => new Response(body, { status: cod
 const json = (d, extra) => reply(200, 'application/json', JSON.stringify(d), extra);
 function html(text, code = 200, connect = '') {
   const nonce = key();
-  return reply(code, 'text/html; charset=utf-8', text.replaceAll('__NONCE__', nonce), { 'Content-Security-Policy': `default-src 'none'; img-src 'self'; connect-src 'self'${connect}; style-src 'nonce-${nonce}'; font-src 'self'; frame-src 'self'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
+  return reply(code, 'text/html; charset=utf-8', text.replaceAll('__NONCE__', nonce), { 'Content-Security-Policy': `default-src 'none'; img-src 'self'; media-src blob:; connect-src 'self'${connect}; style-src 'nonce-${nonce}'; font-src 'self'; frame-src 'self'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
 }
 const cookie = (req, name) => (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1) || '';
 const setCookie = (name, value, path, age) => ({ 'Set-Cookie': `${name}=${value}; Path=${path}; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax` });
@@ -308,7 +308,7 @@ async function handle(req, env) {
   if (at.length === 1) return new Response(null, { status: 302, headers: { Location: url.pathname + '/' } });
   if (get && what === '') return review ? html(REVIEW) : videoOf(slug) ? html(VIDEO, 200, ' https://cdn.blings.io') : html(PAGE);
   if (get && at[1] === 'assets') {
-    if (at.length !== 3 || !FILE.test(at[2])) throw new Stop(404);
+    if (at.length !== 3 || !FILE.test(at[2]) || !review && at[2].endsWith('.m4a')) throw new Stop(404);
     const f = await env.IMAGES.get(slug + '/' + at[2], 'stream'); if (!f) throw new Stop(404);
     return reply(200, TYPES[at[2].split('.')[1]], f, { 'Cache-Control': 'private, max-age=31536000, immutable' });
   }

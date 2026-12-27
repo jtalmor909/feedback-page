@@ -138,7 +138,21 @@ async function pull() {
   for (const i of d.page.items) { const l = cs.filter(c => c.item === i.id).sort((a, b) => (a.moment?.t ?? a.img ?? 1e9) - (b.moment?.t ?? b.img ?? 1e9) || (a.y ?? 0) - (b.y ?? 0)); if (!l.length) continue; console.log(`\n## ${i.title} [${i.id}]`);
     for (const c of l) { const k = card.get(c.ref); console.log(`- {${c.ref}} ${d.who.get(c.person).name}, ${d.line(c)}${k.decision ? ` (already decided: ${k.decision})` : ''}${k.refs.length > 1 ? ` (in group "${k.title || k.i}")` : ''}: ${ind(c.text)}`); } }
 }
-async function group() { const b = JSON.parse(fs.readFileSync(need(args[2], 'cards.json'), 'utf8')), r = await api('POST', args[1] + '/cards' + q(), Array.isArray(b) ? { cards: b } : { cards: b.cards, summary: b.summary }); console.log(`Added ${r.added} group${r.added === 1 ? '' : 's'} and ${r.briefs} brief${r.briefs === 1 ? '' : 's'}.` + (r.skipped.length ? ` Left alone, because a comment in it is already decided or used in another group: ${r.skipped.join('; ')}` : '')); }
+async function group() { await grouped(); await voice(); }
+async function grouped() { const b = JSON.parse(fs.readFileSync(need(args[2], 'cards.json'), 'utf8')), r = await api('POST', args[1] + '/cards' + q(), Array.isArray(b) ? { cards: b } : { cards: b.cards, summary: b.summary }); console.log(`Added ${r.added} group${r.added === 1 ? '' : 's'} and ${r.briefs} brief${r.briefs === 1 ? '' : 's'}.` + (r.skipped.length ? ` Left alone, because a comment in it is already decided or used in another group: ${r.skipped.join('; ')}` : '')); }
+/* Records the briefs with this Mac's own voice, so they also play where a browser cannot speak, such as the browser pane in Claude. The text
+   goes to no voice service. The file name comes from the text, so nothing is recorded twice. Elsewhere the browser's own voice is used. */
+async function voice() {
+  if (process.platform !== 'darwin') return; const d = await get(), slug = args[1], name = t => crypto.createHash('sha256').update(t).digest('hex').slice(0, 20) + '.m4a';
+  const by = new Map([d.summary, ...d.cards.map(c => c.brief)].filter(Boolean).map(t => [name(t), t])); if (!by.size) return;
+  const { missing } = await api('POST', slug + '/images', { files: [...by.keys()] }), dir = fs.mkdtempSync(path.join(HOME, 'voice-')); let n = 0;
+  try { for (const f of missing) {
+    const t = by.get(f), he = (t.match(/[\u0590-\u05ff]/g) || []).length > (t.match(/[a-z]/gi) || []).length, file = path.join(dir, f);
+    const r = spawnSync('say', ['-v', he ? 'Carmit' : 'Samantha', '-r', '185', '-o', file, '--data-format=aac'], { input: t, encoding: 'utf8' }); if (r.status !== 0 || !fs.existsSync(file)) { console.log('The briefs could not be recorded: ' + (r.stderr || r.error?.message || 'say failed').trim()); break; }
+    await api('PUT', `${slug}/image/${f}`, null, fs.readFileSync(file)); n++;
+  } } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  if (n) console.log(`Recorded ${n} brief${n === 1 ? '' : 's'} to be read aloud.`);
+}
 async function decisions() {
   const d = await get(), todo = d.cards.filter(c => !c.decision || c.changed).length, name = { do: 'USE: implement these', skip: 'DO NOT USE', later: 'LATER' };
   console.log(`# Decisions of the owner on "${d.page.title}", round ${d.round}: ${d.cards.length - todo} of ${d.cards.length} decided${todo ? `. ${todo} NOT decided: do not implement those` : ''}`);
@@ -146,6 +160,6 @@ async function decisions() {
     for (const c of l) { const x = d.by.get(c.refs[0]); console.log(`- ${d.item(x.item)?.title || x.item}${c.title ? ': ' + c.title : ''}${opt.before && c.at <= opt.before ? ' (was already in the last send)' : ''}${c.note ? `\n    OWNER'S INSTRUCTION: ${ind(c.note)}` : ''}`); for (const f of c.refs) { const y = d.by.get(f); console.log(`    - ${d.who.get(y.person)?.name}, ${d.line(y)}: ${ind(y.text)}`); } } }
 }
 
-const verbs = { setup, deploy, publish, video, link, unlink, wait, links, review, invite, list, pull, group, decisions, block, remove, close: () => set({ open: false }), open: () => set({ open: true }), 'new-link': () => set({ newJoin: true }) };
+const verbs = { setup, deploy, publish, video, link, unlink, wait, links, review, invite, list, pull, group, voice, decisions, block, remove, close: () => set({ open: false }), open: () => set({ open: true }), 'new-link': () => set({ newJoin: true }) };
 if (!Object.hasOwn(verbs, args[0] || '')) die('commands: ' + Object.keys(verbs).join(' | '));
 await verbs[args[0]]();
