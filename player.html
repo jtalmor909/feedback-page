@@ -177,26 +177,29 @@ function makeClock() {
      before each tap, up to now. Walking a path starts the same button actions the viewer started, in the same player, because scripts in
      an early scene may change how later scenes look. */
   let path = [];
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), lineup = () => scenes().map(s => s.name);
+  /* The video may have changed since the comment: a scene added or removed further on. A list that starts with the same scene is then taken
+     for the one in the comment, and goes by the comment's name for it. */
+  const alias = new Map(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), named = l => alias.get(JSON.stringify(l)) || l, lineup = () => named(scenes().map(s => s.name));
+  const take = next => { const now = scenes().map(s => s.name); if (!now.length || now[0] !== next[0]) return false; alias.set(JSON.stringify(now), next); path = path.map(p => same(p, now) ? next : p); return true; };
   const facts = () => ({ total: length(), scenes: scenes(), path });
   function follow() { // notes a swap; a place seen before ends the detour
     const now = lineup(); if (!now.length || same(now, path.at(-1))) return false;
     const back = path.findIndex(p => same(p, now)); path = back >= 0 ? path.slice(0, back + 1) : [...path, now].slice(-30); return true;
   }
   function leads(to) { // the buttons in these scenes that lead to those scenes
-    const lines = player.lineupManager, names = new Set(lineup()), out = [];
+    const lines = player.lineupManager, names = new Set(scenes().map(s => s.name)), out = [], near = [];
     const goes = v => { try { v = typeof v === 'string' ? json(v) ?? v : v; return typeof v === 'string' ? [v] : (v.nodeId ? lines.convertNodeReferenceToScenes(v, player.videoData) : v.lineup ? lines.convertLineupEntryPointReferenceToScenes(v, player.videoData) : [v]).map(x => x.id || x); } catch { return []; } };
     for (const part of player.videoParts || []) if (names.has(part.name)) for (const m of part.modsArr || part.mods || []) {
-      const d = object(m.dataStr ? json(m.dataStr) : m.data || m); if (d?.type === 'interactiveConcat' && Array.isArray(d.value) && same(d.value.flatMap(goes), to)) out.push(d);
+      const d = object(m.dataStr ? json(m.dataStr) : m.data || m); if (d?.type !== 'interactiveConcat' || !Array.isArray(d.value)) continue; const l = d.value.flatMap(goes); if (same(l, to)) out.push(d); else if (l[0] === to[0]) near.push(d);
     }
-    return [...(player.modifiers?.interactives || []), ...(player.interactives || [])].flatMap(a => a.type !== 'interactiveConcat' ? [] : out.filter(d => d.layerName === a.selector?.layerName && typeof a.actions?.[d.event || 'onclick'] === 'function').map(d => a.actions[d.event || 'onclick']));
+    const acts = list => [...(player.modifiers?.interactives || []), ...(player.interactives || [])].flatMap(a => a.type !== 'interactiveConcat' ? [] : list.filter(d => d.layerName === a.selector?.layerName && typeof a.actions?.[d.event || 'onclick'] === 'function').map(d => a.actions[d.event || 'onclick'])), exact = acts(out); return exact.length ? exact : acts(near);
   }
   async function walk(to) {
     const mine = ++job; clock.pace(1); clock.go(true); tell({ busy: true });
     for (const next of to.slice(path.length)) {
       const act = leads(next)[0]; if (!act) return false;
       await Promise.race([act(new Event('click'), undefined, player), new Promise(done => wait(done, 8000))]); if (job !== mine) return null;
-      if (!same(lineup(), next)) return false;
+      if (!same(lineup(), next) && !take(next)) return false;
       follow(); player.hideCover?.(); await new Promise(done => wait(done, 150)); if (job !== mine) return null;
     }
     return true;
@@ -204,6 +207,7 @@ function makeClock() {
   async function reach(m) {
     const to = Array.isArray(m.path) && m.path.length ? m.path : null;
     if (to && !same(to, path)) {
+      if (path.length === 1 && !same(to[0], path[0])) take(to[0]);
       const ok = same(to.slice(0, path.length), path) && await walk(to); if (ok === null) return;
       say(facts()); if (!ok) { clock.stop(); return tell({ busy: false, lost: 1 }); }
     }

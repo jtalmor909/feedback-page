@@ -12,7 +12,7 @@ const HOME = process.env.FEEDBACK_SITE_HOME || path.join(os.homedir(), '.claude'
 const PAGES = path.join(process.env.FEEDBACK_HOME || path.join(os.homedir(), '.claude', 'feedback-pages'), process.env.CLAUDE_CODE_SESSION_ID || '-', 'pages');
 const die = m => { console.error('feedback site: ' + m); process.exit(1); };
 const argv = process.argv.slice(2), opt = {}, args = [];
-for (let i = 0; i < argv.length; i++) { const m = argv[i].match(/^--([a-z-]+)$/); if (!m) args.push(argv[i]); else if (['replace', 'new-round', 'frames'].includes(m[1])) opt[m[1]] = true; else opt[m[1]] = argv[++i] ?? die(`--${m[1]} needs a value`); }
+for (let i = 0; i < argv.length; i++) { const m = argv[i].match(/^--([a-z-]+)$/); if (!m) args.push(argv[i]); else if (['replace', 'new-round', 'frames', 'walk'].includes(m[1])) opt[m[1]] = true; else opt[m[1]] = argv[++i] ?? die(`--${m[1]} needs a value`); }
 const load = () => { try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
 const save = c => { fs.mkdirSync(HOME, { recursive: true, mode: 0o700 }); fs.writeFileSync(CONFIG, JSON.stringify(c, null, 1), { mode: 0o600 }); };
 const conf = () => load()?.url ? load() : die('the site is not set up yet. Run: setup --owner "Name"');
@@ -118,7 +118,7 @@ async function wait() {
   }
 }
 async function links() { const slug = await mine(), i = await api('GET', slug + '/info'); console.log(`${i.title}: ${i.rounds.length} round${i.rounds.length > 1 ? 's' : ''}, ${i.open ? 'open' : 'closed'}\nLink to send: ${share(slug, i.join)}\nClaude session: ${!i.link ? 'none' : i.link.session === SID ? 'this one' : i.link.name || 'another one'}`); }
-async function review() { const slug = await mine(), { key } = await api('POST', slug + '/owner', {}); console.log(`Owner link, works once within 15 minutes. Only for the owner, never for reviewers:\n${base(slug)}review#own=${key}`); }
+async function review() { const slug = await mine(), { key } = await api('POST', slug + '/owner', {}); console.log(`Owner link, works once within 15 minutes. Only for the owner, never for reviewers:\n${base(slug)}review${opt.walk ? '?walk=1' : ''}#own=${key}`); }
 async function invite() { const slug = need(args[1], 'slug'), p = await api('POST', slug + '/people', { name: need(args[2], 'name'), email: args[3] || '' }); console.log(`Private link for ${p.name}. It signs in as them, so send it to them only:\n${base(slug)}#me=${p.key}`); }
 async function list() { const { projects } = await api('GET', ''); if (!projects.length) console.log('No pages yet.'); for (const p of projects) console.log(`- ${p.title} [${p.slug}]: round ${p.round}, ${p.submitted} submitted, ${p.open ? 'open' : 'closed'}, ${!p.session ? 'not linked to a session' : p.session === SID ? 'linked to this session' : 'linked to ' + (p.session_name || 'another session')}`); }
 async function set(what) { const slug = need(args[1], 'slug'), r = await api('POST', slug + '/set', what); console.log(what.newJoin ? `New link: ${share(slug, r.join)}\nThe old link no longer lets new people in. People who already signed in stay signed in.` : r.open ? 'Feedback is open.' : 'Feedback is closed. People can still read their comments.'); }
@@ -138,7 +138,7 @@ async function pull() {
   for (const i of d.page.items) { const l = cs.filter(c => c.item === i.id).sort((a, b) => (a.moment?.t ?? a.img ?? 1e9) - (b.moment?.t ?? b.img ?? 1e9) || (a.y ?? 0) - (b.y ?? 0)); if (!l.length) continue; console.log(`\n## ${i.title} [${i.id}]`);
     for (const c of l) { const k = card.get(c.ref); console.log(`- {${c.ref}} ${d.who.get(c.person).name}, ${d.line(c)}${k.decision ? ` (already decided: ${k.decision})` : ''}${k.refs.length > 1 ? ` (in group "${k.title || k.i}")` : ''}: ${ind(c.text)}`); } }
 }
-async function group() { const b = JSON.parse(fs.readFileSync(need(args[2], 'cards.json'), 'utf8')), r = await api('POST', args[1] + '/cards' + q(), { cards: Array.isArray(b) ? b : b.cards }); console.log(`Added ${r.added} group${r.added === 1 ? '' : 's'}.` + (r.skipped.length ? ` Left alone, because a comment in it is already decided or used in another group: ${r.skipped.join('; ')}` : '')); }
+async function group() { const b = JSON.parse(fs.readFileSync(need(args[2], 'cards.json'), 'utf8')), r = await api('POST', args[1] + '/cards' + q(), Array.isArray(b) ? { cards: b } : { cards: b.cards, summary: b.summary }); console.log(`Added ${r.added} group${r.added === 1 ? '' : 's'} and ${r.briefs} brief${r.briefs === 1 ? '' : 's'}.` + (r.skipped.length ? ` Left alone, because a comment in it is already decided or used in another group: ${r.skipped.join('; ')}` : '')); }
 async function decisions() {
   const d = await get(), todo = d.cards.filter(c => !c.decision || c.changed).length, name = { do: 'USE: implement these', skip: 'DO NOT USE', later: 'LATER' };
   console.log(`# Decisions of the owner on "${d.page.title}", round ${d.round}: ${d.cards.length - todo} of ${d.cards.length} decided${todo ? `. ${todo} NOT decided: do not implement those` : ''}`);

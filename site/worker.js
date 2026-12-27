@@ -133,18 +133,23 @@ async function submit(env, k) {
 
 /* ---------- review: submitted comments of everyone, in cards. One card is one change to decide on ---------- */
 const DECISIONS = ['', 'do', 'skip', 'later'];
+// A brief is Claude's short text about one card, for the walkthrough. It belongs to exactly these comments, so it goes away when they are regrouped or edited. '' is the whole round.
+const briefKey = refs => [...refs].sort().join();
 async function reviewData(env, slug, r) {
-  const [c, p, d, s] = await env.DB.batch([
+  const [c, p, d, s, w] = await env.DB.batch([
     env.DB.prepare('SELECT c.*, m.moment FROM comments c LEFT JOIN moments m USING (slug, n, person, id) WHERE c.slug=? AND c.n=? AND c.sent IS NOT NULL ORDER BY c.person, c.num').bind(slug, r.n),
     env.DB.prepare('SELECT id, name, email, via, created, key_hash IS NOT NULL active FROM people WHERE slug=? ORDER BY created').bind(slug),
     env.DB.prepare('SELECT * FROM cards WHERE slug=? AND n=?').bind(slug, r.n),
-    env.DB.prepare('SELECT person, at FROM subs WHERE slug=? AND n=? AND sends>0').bind(slug, r.n)]);
+    env.DB.prepare('SELECT person, at FROM subs WHERE slug=? AND n=? AND sends>0').bind(slug, r.n),
+    env.DB.prepare('SELECT refs, text, at FROM briefs WHERE slug=? AND n=?').bind(slug, r.n)]);
   const comments = c.results.filter(x => x.sent.trim()).map(x => ({ ref: x.person + '.' + x.id, person: x.person, item: x.item, kind: x.kind, n: x.num, img: x.img, x: x.x, y: x.y, w: x.w, h: x.h, text: x.sent, at: x.sent_at, ...(x.moment ? { moment: JSON.parse(x.moment) } : {}) }));
   const left = new Map(comments.map(x => [x.ref, x])), cards = [];
   for (const k of d.results) { const refs = JSON.parse(k.refs).filter(f => left.has(f)); if (!refs.length) continue; const changed = !!k.decision && refs.some(f => left.get(f).at > k.at); refs.forEach(f => left.delete(f)); cards.push({ id: k.id, refs, title: k.title, hint: k.hint, suggest: k.suggest, decision: k.decision, note: k.note, at: k.at, ...(changed ? { changed } : {}) }); }
   for (const f of left.keys()) cards.push({ id: '', refs: [f], title: '', hint: '', suggest: '', decision: '', note: '' });
-  const at = new Map(s.results.map(x => [x.person, x.at]));
-  return { page: r.page, round: r.n, created: r.created, comments, cards, people: p.results.map(x => ({ ...x, active: !!x.active, submitted: at.get(x.id) || null })) };
+  const at = new Map(s.results.map(x => [x.person, x.at])), when = new Map(comments.map(x => [x.ref, x.at])), told = new Map(w.results.map(x => [x.refs, x]));
+  for (const k of cards) { const b = told.get(briefKey(k.refs)); if (b && k.refs.every(f => !(when.get(f) > b.at))) k.brief = b.text; }
+  const all = told.get(''), summary = all && !comments.some(x => x.at > all.at) ? all.text : '';
+  return { page: r.page, round: r.n, created: r.created, summary, comments, cards, people: p.results.map(x => ({ ...x, active: !!x.active, submitted: at.get(x.id) || null })) };
 }
 const refsOf = v => { if (!Array.isArray(v) || !v.length || v.length > 500 || v.some(x => typeof x !== 'string' || x.length > 200)) throw new Stop(400); return [...new Set(v)]; };
 // Takes these comments out of the cards they are in, and adds the new cards.
@@ -232,14 +237,15 @@ async function admin(req, env, path) {
     if (what === 'set') { if (typeof b.open === 'boolean') await env.DB.prepare('UPDATE projects SET open=? WHERE slug=?').bind(b.open ? 1 : 0, slug).run(); let join = p.join_key; if (b.newJoin && videoOf(slug)) join = await videoKey(env, true); else if (b.newJoin) { join = key(); await env.DB.prepare('UPDATE projects SET join_key=? WHERE slug=?').bind(join, slug).run(); } return json({ join, open: b.open ?? !!p.open }); }
     if (what === 'cards') { // Claude's grouping. Cards the owner already decided on are never touched.
       if (!Array.isArray(b.cards) || b.cards.length > 300) throw new Stop(400);
-      const d = await reviewData(env, slug, r), fixed = new Set(d.cards.filter(c => c.decision || c.note).flatMap(c => c.refs)), known = new Set(d.comments.map(c => c.ref)), used = new Set(), skipped = [], add = [];
+      const d = await reviewData(env, slug, r), fixed = new Set(d.cards.filter(c => c.decision || c.note).flatMap(c => c.refs)), known = new Set(d.comments.map(c => c.ref)), used = new Set(), skipped = [], add = [], old = new Set(d.cards.map(c => briefKey(c.refs))), briefs = [];
+      const brief = (refs, v) => { const t = clean(v, 600); if (t) briefs.push(env.DB.prepare('INSERT OR REPLACE INTO briefs (slug,n,refs,text,at) VALUES (?,?,?,?,?)').bind(slug, r.n, refs, t, now())); }; brief('', b.summary);
       for (const c of b.cards) {
         if (!['', 'do', 'skip', 'later', undefined].includes(c.suggest)) throw new Stop(400, 'suggest must be do, skip or later');
         const all = refsOf(c.refs), bad = all.filter(f => !known.has(f)); if (bad.length) throw new Stop(400, 'Unknown comment ' + bad[0]);
-        if (all.some(f => fixed.has(f) || used.has(f))) { skipped.push(c.title || all[0]); continue; } all.forEach(f => used.add(f));
+        if (all.some(f => fixed.has(f) || used.has(f))) { skipped.push(c.title || all[0]); if (old.has(briefKey(all))) brief(briefKey(all), c.brief); continue; } brief(briefKey(all), c.brief); all.forEach(f => used.add(f));
         add.push({ refs: all, title: clean(c.title, 200), hint: String(c.hint || '').slice(0, 1000), suggest: c.suggest || '' });
       }
-      await regroup(env, slug, r.n, [...used], add); return json({ added: add.length, skipped });
+      await regroup(env, slug, r.n, [...used], add); if (briefs.length) await env.DB.batch(briefs); return json({ added: add.length, skipped, briefs: briefs.length });
     }
   }
   if (req.method === 'DELETE' && what === '') {
@@ -247,7 +253,7 @@ async function admin(req, env, path) {
     for (const f of some) await env.IMAGES.delete(slug + '/' + f);
     if (some.length) await env.DB.batch(some.map(f => env.DB.prepare('DELETE FROM images WHERE slug=? AND file=?').bind(slug, f)));
     if (files.length > 40) return json({ more: true });
-    await env.DB.batch(['comments', 'moments', 'subs', 'cards', 'links', 'people', 'rounds', 'projects'].map(x => env.DB.prepare(`DELETE FROM ${x} WHERE slug=?`).bind(slug))); return json({ removed: true });
+    await env.DB.batch(['comments', 'moments', 'subs', 'cards', 'briefs', 'links', 'people', 'rounds', 'projects'].map(x => env.DB.prepare(`DELETE FROM ${x} WHERE slug=?`).bind(slug))); return json({ removed: true });
   }
   throw new Stop(404);
 }
